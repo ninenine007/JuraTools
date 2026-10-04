@@ -39,9 +39,13 @@ default.
 5. **Nothing is ever destroyed silently.** No auto-clear, no silent truncation
    of a list, no "we dropped the rows that didn't parse". Warn instead.
 
-The two documented exceptions in the repo, both deliberate:
+The documented exceptions in the repo, all deliberate:
 `utilities/percentage-calculator.html` uses the Tailwind CDN, and two tools use
-Chart.js. Don't extend that list without a reason.
+Chart.js. `thai-writing-review.html` breaks rule 2 on purpose: its model check
+sends each paragraph to TypeSafe, through a relay, with a token the user pastes
+for the session — opt-in, labelled in the UI and the footer, and the rule checks
+on the same page still never leave the browser. Don't extend that list without a
+reason.
 
 ---
 

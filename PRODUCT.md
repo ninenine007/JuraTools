@@ -25,7 +25,7 @@ JuraTools is used mainly in current desktop Safari and Chrome under ordinary off
 ## Capabilities and Constraints
 
 - Static HTML, CSS, and vanilla JavaScript with no build step or framework.
-- Browser-only computation, no runtime API, analytics, or data upload.
+- Browser-only computation, no runtime API, analytics, or data upload. One deliberate exception: Thai Writing Review's opt-in model check sends paragraphs to TypeSafe with the user's own session token.
 - One self-contained HTML file per tool unless several tools genuinely share a domain engine.
 - Exact arithmetic where rounding would change a legal or mathematical answer.
 - Versioned local persistence and explicit import/export for reusable work.

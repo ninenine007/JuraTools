@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thai Writing Review — ตรวจงานเขียนภาษาไทย | JuraTools</title>
+  <meta name="description" content="Reviews Thai legal writing paragraph by paragraph: prescribed wording checked by rules in the browser, clarity, reasoning, flow, concision, register, naturalness and consistent terms judged by TypeSafe Jev, and a verdict that learns from your own. By Kornrawee Chanchom." />
+  <style>
+    :root {
+      --ink: #1c1c1e; --ink-2: #3c3c43; --muted: #6e6e73; --faint: #aeaeb2;
+      --line: rgba(0,0,0,0.08); --line-soft: rgba(0,0,0,0.05);
+      --accent: #0d9488; --accent-dark: #0f766e; --accent-soft: rgba(13,148,136,0.10);
+      --amber: #b45309; --amber-bg: rgba(217,119,6,0.10);
+      --green: #248a3d; --green-bg: rgba(52,199,89,0.13);
+      --red: #c81e47; --red-bg: rgba(225,29,72,0.09);
+      --info: #2563eb; --info-bg: rgba(37,99,235,0.08);
+      --card-bg: rgba(255,255,255,0.84);
+      --radius: 16px; --radius-sm: 10px;
+      --shadow: 0 1px 1px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.06);
+      --maxw: 1240px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--ink); line-height: 1.5;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", "Noto Sans Thai", sans-serif;
+      -webkit-font-smoothing: antialiased; min-height: 100vh;
+      background: #f2f2f7;
+      background-image:
+        radial-gradient(ellipse 1100px 700px at 10% 0%,   rgba(153,246,228,0.40) 0%, transparent 60%),
+        radial-gradient(ellipse  700px 700px at 95% 8%,   rgba(186,230,253,0.40) 0%, transparent 55%),
+        radial-gradient(ellipse  800px 600px at 0%  92%,  rgba(221,214,254,0.28) 0%, transparent 55%),
+        radial-gradient(ellipse  900px 500px at 100% 96%, rgba(255,220,180,0.25) 0%, transparent 55%);
+    }
+    button, input, select, textarea { font: inherit; }
+    a { color: var(--accent-dark); }
+    h1, h2, h3, p { margin-top: 0; }
+    :focus-visible { outline: 3px solid rgba(13,148,136,0.35); outline-offset: 2px; }
+
+    /* ── Nav ──────────────────────────────────────── */
+    .nav {
+      position: sticky; top: 0; z-index: 200; height: 52px;
+      display: flex; align-items: center; gap: 11px; padding: 0 22px;
+      background: rgba(242,242,247,0.82);
+      backdrop-filter: blur(24px) saturate(200%); -webkit-backdrop-filter: blur(24px) saturate(200%);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav a { text-decoration: none; color: inherit; }
+    .nav-brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+    .nav-icon { width: 30px; height: 30px; border-radius: 7px; background: linear-gradient(145deg, #2979ff, #1565c0); display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 6px rgba(41,121,255,0.4), inset 0 1px 0 rgba(255,255,255,0.2); }
+    .nav-wordmark { font-size: 15px; font-weight: 700; letter-spacing: -0.4px; color: var(--ink); }
+    .nav-sep { color: #c7c7cc; font-size: 14px; }
+    .nav-crumb { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-back { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--ink-2); background: rgba(0,0,0,0.055); border: 1px solid rgba(0,0,0,0.1); padding: 6px 12px; border-radius: 9px; flex-shrink: 0; }
+    .nav-back:hover { background: rgba(0,0,0,0.09); }
+    @media (max-width: 430px) { .nav-wordmark, .nav-sep { display: none; } }
+
+    /* ── Hero ─────────────────────────────────────── */
+    .hero { width: min(var(--maxw), calc(100% - 32px)); margin: 0 auto; padding: 28px 0 6px; }
+    .hero h1 { font-size: clamp(26px, 3.6vw, 34px); font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; margin-bottom: 4px;
+      background: linear-gradient(135deg, #1c1c1e 0%, #0d9488 60%, #0891b2 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero h1 .h1-emoji { -webkit-text-fill-color: initial; background: none; }
+    .hero .th { font-size: 15px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+    .hero .sub { font-size: 13.5px; color: var(--muted); line-height: 1.6; max-width: 900px; margin: 0; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--faint); }
+    .hero-links .dot { color: #d1d1d6; }
+
+    /* ── Workspace ────────────────────────────────── */
+    .workspace { width: min(var(--maxw), calc(100% - 32px)); margin: 14px auto 28px; display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; align-items: start; }
+    .entry-area, .summary-panel { min-width: 0; }
+    .summary-panel { position: sticky; top: 66px; }
+    @media (max-width: 1020px) { .workspace { grid-template-columns: 1fr; } .summary-panel { position: static; } }
+
+    .card { background: var(--card-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.9); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+    .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+    .step-no { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; background: linear-gradient(145deg, #14b8a6, #0d9488); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; box-shadow: 0 1px 4px rgba(13,148,136,0.35); }
+    .card-header h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; margin: 0; }
+    .card-header .spacer { flex: 1; }
+    .card-note { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 6px 0 12px; }
+    .card-note b { color: var(--ink-2); }
+
+    .field-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .input, textarea.input { width: 100%; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 11px; font-size: 13.5px; color: var(--ink); outline: none; min-height: 38px; transition: border-color .14s, box-shadow .14s; }
+    .input:focus { border-color: rgba(13,148,136,0.5); box-shadow: 0 0 0 3px rgba(13,148,136,0.13); }
+    textarea.input { min-height: 260px; resize: vertical; line-height: 1.7; font-size: 15px; }
+    #importText { min-height: 110px; font-size: 13px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row .grow { flex: 1 1 200px; }
+    .seg-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .seg { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 9px; background: #fff; padding: 7px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; color: var(--ink-2); }
+    .seg:hover { background: rgba(0,0,0,0.03); }
+    .seg.on { background: var(--accent-soft); border-color: rgba(13,148,136,0.45); color: var(--accent-dark); font-weight: 600; }
+
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 0 14px; min-height: 38px; font-weight: 600; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); cursor: pointer; transition: background .15s, transform .12s; }
+    .button:hover { background: rgba(0,0,0,0.05); }
+    .button.primary { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 1px 4px rgba(13,148,136,.32), inset 0 1px 0 rgba(255,255,255,.18); }
+    .button.primary:hover { background: var(--accent-dark); }
+    .button.small { min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+    .button:disabled { opacity: .5; cursor: default; transform: none; }
+    .button.copied { background: var(--green-bg); color: var(--green); border-color: rgba(52,199,89,.35); }
+    .muted { color: var(--muted); }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .status { font-size: 12.5px; color: var(--muted); }
+    .status.err { color: var(--red); }
+
+    .callout { border-radius: 10px; padding: 9px 12px; font-size: 12px; line-height: 1.55; margin-top: 10px; }
+    .callout.amber { background: var(--amber-bg); color: #92400e; border: 1px solid rgba(217,119,6,.22); }
+    .callout.info { background: var(--info-bg); color: #1e40af; border: 1px solid rgba(37,99,235,.18); }
+
+    details.block { border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,0.6); margin-top: 12px; overflow: hidden; }
+    details.block summary { cursor: pointer; padding: 9px 12px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); user-select: none; list-style: none; display: flex; align-items: center; gap: 6px; }
+    details.block summary::-webkit-details-marker { display: none; }
+    details.block summary::before { content: '▸'; font-size: 10px; color: var(--faint); transition: transform .15s; }
+    details.block[open] summary::before { transform: rotate(90deg); }
+    details.block .block-body { padding: 2px 14px 12px; }
+
+    /* reset-to-auto, visible only on a changed field */
+    .auto-field { display: flex; gap: 6px; align-items: center; }
+    .reset-auto { border: none; background: none; color: transparent; cursor: default; font-size: 15px; padding: 0 4px; }
+    .auto-field.changed .reset-auto { color: var(--accent-dark); cursor: pointer; }
+
+    /* ── Verdicts ─────────────────────────────────── */
+    .verdict { display: inline-flex; align-items: center; gap: 5px; padding: 2.5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; border: 1px solid transparent; }
+    .verdict.v-good { background: var(--green-bg); color: var(--green); border-color: rgba(52,199,89,.28); }
+    .verdict.v-fair { background: var(--amber-bg); color: var(--amber); border-color: rgba(217,119,6,.25); }
+    .verdict.v-revise { background: var(--red-bg); color: var(--red); border-color: rgba(225,29,72,.22); }
+    .verdict.v-none { background: rgba(0,0,0,0.05); color: var(--muted); border-color: var(--line); font-weight: 600; }
+    .verdict .lowconf { font-weight: 800; }
+
+    /* ── Paragraph review ─────────────────────────── */
+    .para { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.7); padding: 12px 14px; margin-bottom: 12px; }
+    .para:last-child { margin-bottom: 0; }
+    .para-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .para-head .no { font-weight: 800; color: var(--ink); font-size: 13px; }
+    .para-head .spacer { flex: 1; }
+    .yours { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #fff; }
+    .yours .lbl { padding: 4px 8px; font-size: 11px; color: var(--faint); border-right: 1px solid var(--line); }
+    .yours button { border: none; background: none; padding: 4px 9px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; border-right: 1px solid var(--line-soft); }
+    .yours button:last-child { border-right: none; }
+    .yours button:hover { background: rgba(0,0,0,0.04); }
+    .yours button.on[data-verdict="good"] { background: var(--green-bg); color: var(--green); }
+    .yours button.on[data-verdict="fair"] { background: var(--amber-bg); color: var(--amber); }
+    .yours button.on[data-verdict="revise"] { background: var(--red-bg); color: var(--red); }
+    .para-text { margin: 8px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
+    mark { color: inherit; border-radius: 3px; padding: 0 1px; }
+    mark.sev-error { background: rgba(225,29,72,0.16); } mark.sev-style { background: rgba(245,158,11,0.22); }
+    mark.sev-check { background: rgba(37,99,235,0.13); } mark.sev-hint { background: rgba(0,0,0,0.07); }
+    .crit-strip { display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0 2px; }
+    .crit-chip { font-size: 11px; padding: 1.5px 8px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--muted); white-space: nowrap; }
+    .crit-chip.s-good { color: var(--green); border-color: rgba(52,199,89,.3); }
+    .crit-chip.s-fair { color: var(--amber); border-color: rgba(217,119,6,.3); background: var(--amber-bg); }
+    .crit-chip.s-revise { color: var(--red); border-color: rgba(225,29,72,.3); background: var(--red-bg); font-weight: 600; }
+    ul.findings { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+    ul.findings li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; padding: 3px 0; border-top: 1px solid var(--line-soft); }
+    .sev { font-size: 10.5px; font-weight: 700; border-radius: 5px; padding: 0 6px; white-space: nowrap; }
+    .sev.sev-error { background: rgba(225,29,72,0.12); color: var(--red); } .sev.sev-style { background: rgba(245,158,11,0.16); color: var(--amber); }
+    .sev.sev-check { background: rgba(37,99,235,0.10); color: var(--info); } .sev.sev-hint, .sev.sev-cue { background: rgba(0,0,0,0.06); color: var(--muted); }
+    .sugg { color: var(--green); }
+    .src { font-size: 10.5px; color: var(--faint); }
+    .x { border: none; background: none; color: var(--faint); cursor: pointer; padding: 0 4px; font-size: 13px; }
+    .x:hover { color: var(--red); }
+    .para-note { font-size: 11.5px; color: var(--faint); margin-top: 4px; }
+    .empty-hint { font-size: 12.5px; color: var(--faint); padding: 6px 2px; }
+
+    /* ── Summary panel ────────────────────────────── */
+    .overall { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+    .overall .verdict { font-size: 17px; padding: 6px 16px; }
+    .overall-basis { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    table.crit { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+    table.crit td { padding: 6px 4px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+    table.crit tr:last-child td { border-bottom: none; }
+    table.crit .nm { font-weight: 600; color: var(--ink); }
+    table.crit .th { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+    table.crit td.st { text-align: right; white-space: nowrap; }
+    .bars { margin-top: 8px; }
+    .bar-row { display: grid; grid-template-columns: 96px 1fr 34px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--ink-2); margin-bottom: 4px; }
+    .bar { position: relative; height: 8px; border-radius: 4px; background: rgba(0,0,0,0.06); overflow: hidden; }
+    .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+    .bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink-2); opacity: .45; }
+    .bar-row .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+    .learn-stat { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+    .learn-stat b { font-variant-numeric: tabular-nums; }
+    .check-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 8px; }
+    .check-line input { accent-color: var(--accent); }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .report { font-size: 12px; margin-top: 8px; line-height: 1.55; }
+    .report ul { margin: 4px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+
+    .actions-row { width: min(var(--maxw), calc(100% - 32px)); margin: 0 auto 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .footer { text-align: center; font-size: 12px; color: #a1a1a6; padding: 0 16px 28px; line-height: 1.6; }
+    .footer .cites { color: var(--muted); }
+
+    @media print {
+      .nav, .actions-row, .button, .yours, .x, #modelCard, #learnCard, .seg-row, #textCard textarea { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; backdrop-filter: none; break-inside: avoid; }
+      .workspace { grid-template-columns: 1fr; }
+      .summary-panel { position: static; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+
+  <nav class="nav">
+    <a class="nav-brand" href="index.html">
+      <div class="nav-icon">⚖️</div>
+      <span class="nav-wordmark">JuraTools</span>
+    </a>
+    <span class="nav-sep">›</span>
+    <span class="nav-crumb">Thai Writing Review</span>
+    <a class="nav-back" href="index.html">← All tools</a>
+  </nav>
+
+  <header class="hero">
+    <h1><span class="h1-emoji">✍️</span> Thai Writing Review</h1>
+    <div class="th">ตรวจงานเขียนภาษาไทย — ดี / พอใช้ / ต้องแก้</div>
+    <p class="sub">
+      Reviews Thai legal writing paragraph by paragraph against the house writing criteria — prescribed wording (หลักการเขียนคำพิพากษา, ถ้อยคำตามตัวบท),
+      sentence and paragraph quality (ประโยค–ย่อหน้า) and connectives (คำเชื่อม). Rule checks run in your browser as you type;
+      the model check asks TypeSafe Jev about each paragraph. The verdict learns from the verdicts you give.
+    </p>
+    <div class="hero-links">
+      <span>8 criteria</span><span class="dot">·</span>
+      <span>Rule checks stay in your browser</span><span class="dot">·</span>
+      <span>Model checks send text to TypeSafe</span><span class="dot">·</span>
+      <span>Your verdicts stay in this browser</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="entry-area">
+
+      <section class="card" id="textCard">
+        <div class="card-header"><span class="step-no">1</span><h2>The text</h2><span class="spacer"></span>
+          <button class="button small" id="btnExample" type="button">Load example</button></div>
+        <p class="card-note">Paste the draft. Paragraphs are split on blank lines (or on line breaks if there are none). Judgment-only rules — <b>บังอาจ, %, ยาบ้า, ควรลดโทษ…</b> — apply when the document is a court judgment or order.</p>
+        <div class="seg-row" id="genreSeg" role="radiogroup" aria-label="Document type">
+          <button class="seg" type="button" data-genre="formal" role="radio">Legal document (pleading, contract, opinion, letter, minutes)</button>
+          <button class="seg" type="button" data-genre="judgment" role="radio">Court judgment or order · คำพิพากษา / คำสั่ง</button>
+        </div>
+        <textarea class="input" id="text" spellcheck="false" placeholder="วางข้อความที่ต้องการตรวจ — ย่อหน้าคั่นด้วยบรรทัดว่าง"></textarea>
+        <div class="hint" id="paraCount" style="margin-top:6px"></div>
+      </section>
+
+      <section class="card" id="modelCard">
+        <div class="card-header"><span class="step-no">2</span><h2>Model check</h2></div>
+        <p class="card-note">Paste a TypeSafe API token for this session. It is kept in this tab only and forgotten when the tab closes; it is never saved to disk or to your verdicts file.</p>
+        <label class="field-label" for="token">TypeSafe API token</label>
+        <div class="row">
+          <input class="input grow" id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token" />
+          <button class="button small" id="btnShowToken" type="button">Show</button>
+          <button class="button small" id="btnForgetToken" type="button">Forget</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="button primary" id="btnRun" type="button">Check with the model</button>
+          <span class="status" id="runStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="callout amber">The model check sends each paragraph, through the relay below, to TypeSafe (api.typesafe.ai). Don't use it on client-confidential text unless TypeSafe's data terms allow it. The relay neither stores nor logs the text or the token.</div>
+        <details class="block" id="relayBox">
+          <summary>Relay</summary>
+          <div class="block-body">
+            <p class="hint">TypeSafe accepts no requests from a browser, so they pass through this relay. It only answers this site and the local preview (localhost:8788) — opening the file straight from disk will be refused.</p>
+            <div class="auto-field" id="relayField">
+              <input class="input" id="relay" spellcheck="false" aria-label="Relay address" />
+              <button class="reset-auto" id="relayReset" type="button" title="Back to the default relay">↻</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" id="reviewCard">
+        <div class="card-header"><span class="step-no">3</span><h2>Paragraph by paragraph</h2></div>
+        <p class="card-note">Rule findings are highlighted in the text. After the model check each paragraph gets a verdict and a strip of criteria. <b>Give your own verdict</b> (Good / Fair / Revise) where you disagree or agree — it overrides the tool's and teaches it.</p>
+        <div id="paras"></div>
+      </section>
+    </div>
+
+    <aside class="summary-panel">
+      <section class="card" id="overallCard">
+        <div class="card-header"><h2>Overall</h2></div>
+        <div id="overall"></div>
+        <table class="crit" id="criteria"></table>
+      </section>
+
+      <section class="card" id="learnCard">
+        <div class="card-header"><h2>Learning from your verdicts</h2></div>
+        <div id="learning"></div>
+        <details class="block" id="importBox">
+          <summary>Import past verdicts</summary>
+          <div class="block-body">
+            <p class="hint">Paste two columns straight from Excel — <b>text</b> and <b>verdict</b> (ดี / พอใช้ / ต้องแก้, or good / fair / revise) — with an optional third column for the document type (คำพิพากษา). Or choose a CSV, or a file exported from this tool.</p>
+            <textarea class="input" id="importText" spellcheck="false" placeholder="ข้อความ&#9;ดี"></textarea>
+            <div class="btn-row">
+              <button class="button small primary" id="btnImport" type="button">Add verdicts</button>
+              <label class="button small" for="importFile">Choose file…</label>
+              <input id="importFile" type="file" accept=".json,.csv,.tsv,.txt" hidden />
+            </div>
+            <div class="report" id="importReport" role="status" aria-live="polite"></div>
+          </div>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <div class="actions-row">
+    <button class="button" id="btnCopy" type="button">Copy summary</button>
+    <button class="button" id="btnReset" type="button">Reset text &amp; results</button>
+  </div>
+
+  <footer class="footer">
+    <span class="cites">Criteria: thai-legal-writing (สำนวนโวหาร, ถ้อยคำตามตัวบท, ภาษาหนังสือ) · thai-writing-polish (ประโยค, ย่อหน้า) · thai-connectives (คำเชื่อม, ระดับภาษา) · model: TypeSafe Jev</span><br>
+    Reference tool only — not legal advice. Rule checks run in your browser; the model check sends each paragraph to TypeSafe through a relay.
+  </footer>
+
+<script id="writing-review-core">
+/* Thai Writing Review engine — pure: no DOM, no storage, no network.
+   Rules distilled from the thai-legal-writing, thai-writing-polish and
+   thai-connectives skills; the TypeSafe questions; the verdict model. */
+(function (root) {
+  'use strict';
+
+  // ── Rule engine ─────────────────────────────────────
+  const D = '[\\d๐-๙]';
+  const RULES = [];
+  function add(id, re, o) {
+    RULES.push(Object.assign({ id, scope: 'all' }, o, { re: new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g') }));
+  }
+
+  // thai-legal-writing: wording to avoid in a judgment
+  add('tham-kan', /ทำการ(?!ค้า|บ้าน|เกษตร|ประมง|ไร่|สวน|เมือง)/, { severity: 'style', source: 'thai-legal-writing §5.5', message: '"ทำการ" ฟุ่มเฟือย', suggest: 'ตัด "ทำการ" (ทำการจับกุม → จับกุม)' });
+  add('bang-at', /บังอาจ/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §5.4', message: '"บังอาจ" ควรตัดออกในคำพิพากษา', suggest: 'ตัดออก' });
+  add('ao', /(?:ลัก|ปล้น|ฉก|วิ่งราว|ยักยอก|ชิง)เอา|เอาไป/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §5.3', message: 'หลีกเลี่ยงคำว่า "เอา"', suggest: 'ใช้ "นำไป/พาไป" หรือตัด "เอา" (ลักเอา → ลัก)' });
+  add('doy-di', /รับสารภาพโดยดี/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §7.2', message: '"รับสารภาพ" ไม่ต้องมี "โดยดี"', suggest: 'จำเลยให้การรับสารภาพ' });
+  add('ya-ba', /ยาบ้า/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §5.1', message: 'ห้ามใช้คำว่า "ยาบ้า" ในคำพิพากษา', suggest: 'เมทแอมเฟตามีน' });
+  add('percent', /%/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §10.9', message: 'ห้ามใช้เครื่องหมาย % ในคำพิพากษา', suggest: 'อัตราร้อยละ' });
+  add('phi-khro', /พิเคราะห์[^\n]{0,10}(?:โดยละเอียด|ถี่ถ้วน|ถ่องแท้|โดยตระหนัก)|โดยละเอียดถี่ถ้วน|โดยรอบคอบถี่ถ้วน/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §2.1', message: 'วลีขยาย "พิเคราะห์แล้ว" ฟุ่มเฟือย', suggest: 'ศาลได้พิเคราะห์พยานหลักฐานโจทก์และจำเลยแล้ว / พิเคราะห์แล้ว' });
+  add('phian', /(?:เพียร|พยายาม)นำสืบ/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §2.3', message: 'แสดงความไม่เชื่อก่อนวินิจฉัย', suggest: 'ที่จำเลยนำสืบว่า…' });
+  add('khuan', /ควร(?:ลดโทษ|รอการลงโทษ|ให้ลดโทษ|ให้รอ|ริบ)/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §7.1', message: 'คำพิพากษาเป็นคำสั่ง ไม่ใช่ความเห็น', suggest: 'ใช้ "ลดโทษ…", "ให้รอการลงโทษ…", "ให้ริบ…"' });
+  add('do-sarup', /โดยสรุป/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §10.10', message: 'ไม่ต้องใช้ "โดยสรุป" หลังวินิจฉัยจบ', suggest: 'ตัดออก' });
+  add('ban-yat', /เหตุอันควรปรานี/, { scope: 'judgment', severity: 'error', source: 'thai-legal-writing §3.1', message: 'ถ้อยคำเก่า', suggest: 'เหตุบรรเทาโทษ (ป.อ. ม.78)' });
+  add('ton-thot', /ต้องโทษจำคุกมาก่อน/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §3.1', message: 'ใช้ถ้อยคำตามตัวบท ป.อ. ม.56', suggest: 'ได้รับโทษจำคุกมาก่อน' });
+  add('kra-tham-phid', /กระทำผิด(?!สัญญา)|(?<!กระ)ทำความผิด/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §3.1', message: 'ป.อ. ใช้ "กระทำความผิด" ทุกแห่ง', suggest: 'กระทำความผิด' });
+  add('mue-thue', /โทรศัพท์มือถือ/, { scope: 'judgment', severity: 'style', source: 'thai-legal-writing §5.1', message: 'ภาษาพูด', suggest: 'โทรศัพท์เคลื่อนที่' });
+
+  // thai-legal-writing: statutory wording, any formal legal text
+  add('mai-koen', /ไม่เกินกว่า/, { severity: 'style', source: 'thai-legal-writing §3.1', message: 'ปัจจุบันตัด "กว่า" ออก', suggest: 'ไม่เกิน' });
+  add('phan-raya', /ภรรยา/, { severity: 'hint', source: 'thai-legal-writing §3.1', message: 'ป.พ.พ. บรรพ 5 ใช้ "ภริยา"', suggest: 'ภริยา' });
+  add('mi-wai', /มีไว้ครอบครอง/, { severity: 'check', source: 'thai-legal-writing §3.1', message: 'พ.ร.บ. ยาเสพติดฯ ใช้ "มีไว้ในครอบครอง"', suggest: 'มีไว้ในครอบครอง' });
+  add('arwut-pun', /อาวุธปืน[^\n]{0,12}ไว้ในครอบครอง/, { severity: 'check', source: 'thai-legal-writing §3.1', message: 'พ.ร.บ. อาวุธปืนฯ ต้องมีคำว่า "ความ"', suggest: 'ไว้ในความครอบครอง' });
+  add('jing', /ทรัพย์สินจริง/, { severity: 'error', source: 'thai-legal-writing §5.6', message: '"จริง" แปลว่าแท้/ไม่เท็จ ไม่ใช่ "มีตัวตน"', suggest: 'ทรัพย์สินที่มีตัวตน / ทรัพย์สินทางกายภาพ' });
+  add('online-meeting', /ผ่าน(?!ระบบสื่ออิเล็กทรอนิกส์)\s*(?:ระบบ\s*)?(?:Microsoft\s+Teams|Google\s+Meet|Zoom|Webex|Teams)/i, { severity: 'error', source: 'thai-legal-writing §5.7', message: 'ต้องระบุว่าเป็น "ระบบสื่ออิเล็กทรอนิกส์" ก่อนชื่อโปรแกรม', suggest: 'ประชุมผ่านระบบสื่ออิเล็กทรอนิกส์ <ชื่อโปรแกรม>' });
+  add('rawang-lae', /ระหว่าง(?:(?!กับ)[^\n,;.]){1,40}?และ/, { severity: 'check', source: 'thai-legal-writing §10.1', message: '"ระหว่าง" คู่กับ "กับ"', suggest: 'ระหว่าง…กับ…' });
+  add('tor', /(?:แจ้งความ|ร้องทุกข์|เบิกความ|ฟ้อง|รายงาน)กับ/, { severity: 'error', source: 'thai-legal-writing §8.4', message: 'บุพบทผิด: ยื่น/แจ้งต่อหน่วยงานใช้ "ต่อ"', suggest: 'ใช้ "ต่อ" (แจ้งความต่อพนักงานสอบสวน)' });
+  add('kae', /(?:ขายให้|ยกให้|แบ่งให้|บอกเลิกสัญญา|ลงโทษ)กับ/, { severity: 'check', source: 'thai-legal-writing §8.3', message: 'ผู้รับใช้ "แก่"', suggest: 'ใช้ "แก่" (ขายให้แก่…)' });
+  add('pi-phs', /ปี\s*พ\.ศ\./, { severity: 'style', source: 'thai-legal-writing §10.11', message: 'ไม่ใช้ "ปี พ.ศ."', suggest: 'ใช้ "ปี …" หรือ "พ.ศ. …" อย่างใดอย่างหนึ่ง' });
+  add('pramaan-set', /ประมาณ[^\n,;.]{0,20}เศษ/, { severity: 'style', source: 'thai-legal-writing §10.8', message: '"ประมาณ" กับ "เศษ" ใช้อย่างใดอย่างหนึ่ง', suggest: 'ประมาณ 10 นาฬิกา หรือ 10 นาฬิกาเศษ' });
+  add('subsection-comma', new RegExp('มาตรา\\s*' + D + '+\\s*\\(' + D + '+\\)\\s*,\\s*\\('), { severity: 'style', source: 'thai-legal-writing §6.6', message: 'ห้ามมีจุลภาคระหว่างอนุมาตรา', suggest: 'มาตรา 335 (1) (7) (11)' });
+  add('chen-pen-ton', /เช่น[^\n]{0,80}เป็นต้น/, { severity: 'style', source: 'thai-legal-writing §10.6', message: '"เช่น" ไม่ต้องมี "เป็นต้น" ท้ายข้อความ', suggest: 'ใช้ ฯลฯ แทน' });
+  add('hang-khong', new RegExp('มาตรา\\s*' + D + '+(?:\\s*\\(' + D + '+\\))*\\s*ของ\\s*(?=ประมวลกฎหมาย|พระราชบัญญัติ|พ\\.ร\\.บ\\.)'), { severity: 'check', source: 'thai-legal-writing §3.2', message: 'อ้างมาตราของกฎหมายใช้ "แห่ง" ("ของ" ใช้กับรัฐธรรมนูญ)', suggest: 'แห่ง' });
+  add('talot-ruam', /ตลอดจน[^\n.]{0,80}รวมทั้ง/, { severity: 'style', source: 'thai-legal-writing §10.5', message: '"รวมทั้ง" ต้องอยู่ก่อน "ตลอดจน"', suggest: 'สลับลำดับ' });
+  add('passive', /ถูก(?!ต้อง|ใจ)/, { severity: 'hint', source: 'thai-legal-writing §5.2', densityMin: 3, message: 'กรรมวาจก "ถูก" หลายแห่ง — ใช้ได้เฉพาะเรื่องอัปมงคลและควรหลีกเลี่ยง', suggest: 'เปลี่ยนเป็นประโยคกริยากรรตุวาจก' });
+
+  [['โรงพัก', 'สถานีตำรวจ'], ['ทีวี', 'โทรทัศน์'], ['เซ็นชื่อ', 'ลงชื่อ / ลงลายมือชื่อ'], ['พักเที่ยง', 'พักกลางวัน'],
+   ['ถูกซ้อม', 'ถูกทำร้าย'], ['โบกรถ', 'เรียกให้รถหยุด'], ['ไม่ถูกกัน', 'มีสาเหตุโกรธเคืองกัน'],
+   ['ขวามือ', 'ด้านขวา / ข้างขวา'], ['ซ้ายมือ', 'ด้านซ้าย / ข้างซ้าย']
+  ].forEach(([bad, good]) => add('spoken-' + bad, new RegExp(bad), { severity: 'style', source: 'thai-legal-writing §5.1', message: 'ภาษาพูด "' + bad + '"', suggest: good }));
+
+  [['กระทัดรัด', 'กะทัดรัด'], ['กาละเทศะ', 'กาลเทศะ'], ['กิจลักษณะ', 'กิจจะลักษณะ'], ['ทรัพย์สิทธิ์', 'ทรัพยสิทธิ'],
+   ['นานับประการ', 'นานัปการ'], ['บิดพริ้ว', 'บิดพลิ้ว'], ['บุคคลากร', 'บุคลากร'], ['ผาสุข', 'ผาสุก'],
+   ['สมุหบัญชี', 'สมุห์บัญชี'], ['สัญญลักษณ์', 'สัญลักษณ์'], ['สาธารณะประโยชน์', 'สาธารณประโยชน์'],
+   ['หน้าปัทม์', 'หน้าปัด'], ['ปรากฎ', 'ปรากฏ'], ['คอรัปชั่น', 'คอร์รัปชัน'], ['โควต้า', 'โควตา'],
+   ['ดอลล่าร์', 'ดอลลาร์'], ['อินเตอร์เน็ต', 'อินเทอร์เน็ต'], ['ดิจิตอล', 'ดิจิทัล'], ['ไอศครีม', 'ไอศกรีม'],
+   ['เต๊นท์', 'เต็นท์'], ['โน๊ต', 'โน้ต'], ['ฟิลม์', 'ฟิล์ม']
+  ].forEach(([bad, good]) => add('spell-' + bad, new RegExp(bad), { severity: 'error', source: 'thai-legal-writing §9', message: 'สะกดผิด', suggest: good }));
+  add('spell-kot', /(?<!ปรา)กฏ/, { severity: 'error', source: 'thai-legal-writing §9.2', message: 'ใช้ ฎ ในคำว่า กฎ ทุกคำ (ยกเว้น ปรากฏ)', suggest: 'กฎ' });
+  add('spell-pranee', /ปราณี/, { severity: 'check', source: 'thai-legal-writing §9.2', message: '"ปรานี" (เอ็นดู) ต่างจาก "ปราณี" (ผู้มีชีวิต) — ข้ามได้หากเป็นชื่อบุคคล', suggest: 'ปรานี' });
+
+  // thai-connectives: register and repetition, on whole word tokens
+  const SPOKEN_TOKENS = new Set(['นะ', 'น่ะ', 'แหละ', 'เนี่ย', 'อ่ะ', 'อะ', 'ค่ะ', 'คะ', 'ครับ', 'จ้ะ', 'จ้า', 'งั้น', 'ยังไง', 'เหรอ', 'ป่ะ']);
+  // The skill flags a connective used more than twice a paragraph; legal prose repeats more, so 3 (ที่: 6).
+  const CONNECTIVE_MAX = { 'และ': 3, 'แต่': 3, 'ซึ่ง': 3, 'โดย': 3, 'จึง': 3, 'ดังนั้น': 2, 'ทั้งนี้': 2, 'ที่': 6 };
+  let segmenter = null;
+  function tokens(text) {
+    if (typeof Intl === 'undefined' || !Intl.Segmenter) return null;
+    if (!segmenter) segmenter = new Intl.Segmenter('th', { granularity: 'word' });
+    const out = [];
+    for (const s of segmenter.segment(text)) if (s.isWordLike) out.push({ t: s.segment, i: s.index });
+    return out;
+  }
+
+  function finding(rule, severity, source, message, suggest, start, len, text) {
+    return { rule, severity, source, message, suggest, start, end: start + len, text: text.slice(start, start + len) };
+  }
+
+  function lint(text, genre) {
+    const out = [];
+    for (const r of RULES) {
+      if (r.scope === 'judgment' && genre !== 'judgment') continue;
+      r.re.lastIndex = 0;
+      const hits = [];
+      let m;
+      while ((m = r.re.exec(text))) { if (!m[0].length) { r.re.lastIndex++; continue; } hits.push(m); }
+      if (r.densityMin) {
+        if (hits.length >= r.densityMin) {
+          const h = hits[r.densityMin - 1];
+          out.push(finding(r.id, r.severity, r.source, r.message + ' (' + hits.length + ' แห่ง)', r.suggest, h.index, h[0].length, text));
+        }
+        continue;
+      }
+      for (const h of hits) out.push(finding(r.id, r.severity, r.source, r.message, r.suggest, h.index, h[0].length, text));
+    }
+    const toks = tokens(text);
+    if (toks) {
+      const counts = {};
+      for (const k of toks) {
+        if (SPOKEN_TOKENS.has(k.t)) out.push(finding('spoken-token', 'check', 'thai-connectives: ระดับภาษา', 'คำลงท้าย/ภาษาพูด "' + k.t + '" ไม่ใช่ภาษาเขียนแบบแผน', 'ตัดหรือใช้คำภาษาเขียน', k.i, k.t.length, text));
+        if (CONNECTIVE_MAX[k.t]) {
+          counts[k.t] = (counts[k.t] || 0) + 1;
+          if (counts[k.t] === CONNECTIVE_MAX[k.t] + 1) out.push(finding('connective-repeat', 'hint', 'thai-connectives: ซ้ำคำเชื่อม', '"' + k.t + '" ใช้ซ้ำหลายครั้งในย่อหน้านี้', 'สลับกับคำเชื่อมอื่น เช่น รวมทั้ง / ตลอดจน / อนึ่ง', k.i, k.t.length, text));
+        }
+      }
+    }
+    return out.sort((a, b) => a.start - b.start || b.end - a.end);
+  }
+
+  // Seen often in machine-written or pasted text; human writers use them too, so a note, not a fault.
+  const CUES = [
+    ['md-bold', /\*\*[^*\n]+\*\*/g, 'ตัวหนาแบบ Markdown (**…**)'],
+    ['md-heading', /^[ \t]{0,3}#{1,6}[ \t]+\S/gm, 'หัวข้อแบบ Markdown (#)'],
+    ['md-bullet', /^[ \t]*[-*•][ \t]+\S/gm, 'หัวข้อย่อยแบบ bullet'],
+    ['em-dash', /—/g, 'เครื่องหมายขีดยาว (—)'],
+    ['emoji', /\p{Extended_Pictographic}/gu, 'อีโมจิ/สัญลักษณ์ภาพ'],
+    ['stock-phrase', /ในยุคปัจจุบัน|ในโลกปัจจุบัน|ในยุคดิจิทัล|สิ่งสำคัญคือ|สิ่งที่สำคัญคือ|เป็นสิ่งสำคัญที่จะ|ควรสังเกตว่า|เป็นที่น่าสังเกตว่า|มีบทบาทสำคัญ|มีความสำคัญอย่างยิ่ง|กล่าวโดยสรุป|สรุปได้ว่า/g, 'วลีสำเร็จรูป'],
+    ['not-only', /ไม่เพียงแต่[^\n]{0,80}แต่ยัง/g, 'โครงสร้าง "ไม่เพียงแต่…แต่ยัง…"'],
+    ['nai-suan', /ในส่วนของ/g, 'สำนวน "ในส่วนของ" (แปลจาก in terms of)'],
+  ];
+  function cues(text) {
+    const out = [];
+    for (const [id, re, label] of CUES) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(text))) { if (!m[0].length) { re.lastIndex++; continue; } out.push(finding(id, 'cue', 'lexical cue', label, '', m.index, m[0].length, text)); }
+    }
+    return out.sort((a, b) => a.start - b.start);
+  }
+
+  // ── Criteria and the TypeSafe questions ─────────────
+  // Score levels run 0 = no problem … last = serious problem. Prompts are English with Thai
+  // examples: TypeSafe does not document Thai support, so the instructions stay in English.
+  const CRITERIA_VERSION = 1;
+  const GENRES = {
+    formal: 'formal legal document such as a pleading, contract, legal opinion, notice or minutes',
+    judgment: 'court judgment or court order (คำพิพากษา / คำสั่งศาล)',
+  };
+  const CRITERIA = [
+    { id: 'rules', kind: 'rules', scope: 'paragraph', weight: 1.5, short: 'Wording', nameEn: 'Prescribed wording', nameTh: 'ถ้อยคำตามแบบแผน',
+      source: 'thai-legal-writing §2–10, thai-connectives' },
+    { id: 'clarity', kind: 'score', scope: 'paragraph', weight: 1.5, short: 'Clarity', nameEn: 'Clear and tight', nameTh: 'ชัดเจน รัดกุม ไม่กำกวม',
+      source: 'thai-legal-writing §1.2 ข้อ 3; thai-writing-polish: กำกวม',
+      instructions: 'Judge only `text`. Could a careful reader take any sentence to mean something other than the writer intended (unclear scope, an unclear referent such as "ดังกล่าว", a modifier attached to the wrong word)?',
+      levels: ['No sentence can reasonably be read two ways.', 'One minor ambiguity that context resolves.',
+        'An ambiguity that could change a party\'s rights, duties, amounts or dates.', 'Ambiguity throughout.'] },
+    { id: 'reasoning', kind: 'score', scope: 'paragraph', weight: 1.2, short: 'Reasons', nameEn: 'Reasons given', nameTh: 'มีเหตุผลรองรับข้อสรุป',
+      source: 'thai-legal-writing §1.2 ข้อ 2, §4.3',
+      instructions: 'Judge only `text`. Wherever it states a conclusion, does it give the reason or evidence for it?',
+      levels: ['Each conclusion is accompanied by its reason or basis, or the text states no conclusion.', 'Most conclusions are supported; one or two are thin.',
+        'Conclusions are mostly asserted, e.g. "the defendant\'s evidence cannot rebut the plaintiff\'s" with no explanation why.', 'Only bare conclusions; no reasons given.'] },
+    { id: 'flow', kind: 'score', scope: 'paragraph', weight: 1.2, short: 'Flow', nameEn: 'Flow and connectives', nameTh: 'ลำดับความคิดและคำเชื่อม',
+      source: 'thai-writing-polish: สัมพันธภาพ; thai-connectives: ผิดความสัมพันธ์',
+      instructions: 'Judge only `text`. Do its sentences follow one another in a logical order, and does each connective (และ, แต่, ดังนั้น, เพราะ, ทั้งนี้, อย่างไรก็ตาม and similar) express the relationship the content actually has?',
+      levels: ['Clear order, and every connective matches the relation between the clauses it joins.', 'Mostly clear; one jump in order or one questionable connective.',
+        'The reader has to backtrack, or a connective states the wrong relation (e.g. "และ" joining contradicting facts that need "แต่", or "ดังนั้น" with no cause stated before it).',
+        'No discernible order, or several wrong relations; the logic cannot be followed.'] },
+    { id: 'concision', kind: 'score', scope: 'paragraph', weight: 0.8, short: 'Concise', nameEn: 'Concise', nameTh: 'กระชับ ไม่ฟุ่มเฟือย',
+      source: 'thai-legal-writing §1.1 ข้อ 2, §2.1, §14; thai-writing-polish: ฟุ่มเฟือย',
+      instructions: 'Judge only `text`. Is it concise, or padded with redundant wording and ornate or intensifying phrases?',
+      levels: ['Concise; every phrase earns its place.', 'Some padding that could be cut.',
+        'Padded with redundant intensifiers and restatement (e.g. "โดยละเอียดถี่ถ้วนแล้ว", "ทำการ…", repeating the same point).', 'Ornate or novel-like prose; length far exceeds content.'] },
+    { id: 'register', kind: 'score', scope: 'paragraph', weight: 1.0, short: 'Register', nameEn: 'Written register', nameTh: 'ภาษาหนังสือ ระดับภาษาเหมาะสม',
+      source: 'thai-legal-writing §5.1; thai-connectives: ระดับภาษา',
+      instructions: 'Judge only `text`. Is it written in one consistent formal written register suited to the `genre`?',
+      levels: ['One consistent formal written register.', 'An occasional word that is slightly too casual or too ornate.',
+        'Formal phrases mixed with spoken words or particles (e.g. "นะ", "ก็เลย", "ถ้างั้น").', 'Largely spoken language or slang where formal writing is required.'] },
+    { id: 'naturalness', kind: 'score', scope: 'paragraph', weight: 1.0, short: 'Natural', nameEn: 'Natural Thai', nameTh: 'เป็นธรรมชาติ ไม่เหมือนแปลหรือสำเร็จรูป',
+      source: 'thai-writing-polish: สำนวนต่างประเทศ',
+      instructions: 'Judge only `text`. Does it read as Thai that a Thai lawyer would naturally write, rather than translated, templated or machine-generated text?',
+      levels: ['Natural Thai legal prose; idiomatic word choice and phrasing, and every sentence is specific to the matter.',
+        'Mostly natural, with one or two English-shaped or stock phrases (e.g. "ในส่วนของ…", "เป็นสิ่งสำคัญที่จะ…").',
+        'Noticeably unnatural: several translated-sounding structures, odd word combinations, or generic filler that could fit any document.',
+        'Reads as machine-translated or template-generated text; a Thai reader would not believe a Thai lawyer wrote it.'] },
+    { id: 'terminology', kind: 'score', scope: 'document', weight: 0, short: 'Terms', nameEn: 'Consistent terms', nameTh: 'ใช้ถ้อยคำเดียวกันตลอดเอกสาร',
+      source: 'thai-legal-writing §1.1 ข้อ 3, §11.2',
+      instructions: 'Judge `text` as a whole. Is each concept, party and defined term always named the same way throughout (no switching between synonyms such as "ผู้ซื้อ", "ลูกค้า", "คู่สัญญาฝ่ายที่สอง" for one party)?',
+      levels: ['Each concept keeps one name throughout.', 'One concept is named two ways.',
+        'Several concepts are named inconsistently.', 'Naming is so inconsistent that it is unclear who or what is meant.'] },
+  ];
+  const BY_ID = Object.fromEntries(CRITERIA.map((c) => [c.id, c]));
+  const FEATURES = CRITERIA.filter((c) => c.scope === 'paragraph').map((c) => c.id);
+  const MODEL_PARAGRAPH = CRITERIA.filter((c) => c.kind === 'score' && c.scope === 'paragraph').map((c) => c.id);
+  const LIMITS = { paragraph: 6000, document: 12000, minChars: 15 };
+
+  function buildRequest(text, genre, scope) {
+    const questions = {};
+    for (const c of CRITERIA) {
+      if (c.kind !== 'score' || c.scope !== scope) continue;
+      questions[c.id] = { type: 'score', instructions: c.instructions, criteria: c.levels };
+    }
+    return { state: { genre: GENRES[genre] || GENRES.formal, text }, model: 'jev-latest', questions };
+  }
+
+  function readAnswers(scope, body) {
+    const out = {};
+    for (const c of CRITERIA) {
+      if (c.kind !== 'score' || c.scope !== scope) continue;
+      const a = body && body.answers && body.answers[c.id];
+      if (!a || typeof a.score !== 'number') throw new Error('TypeSafe did not answer "' + c.nameEn + '".');
+      out[c.id] = { score: a.score, confidence: typeof a.confidence === 'number' ? a.confidence : null };
+    }
+    return out;
+  }
+
+  // ── Severities and states ───────────────────────────
+  const SEVERITY_WEIGHT = { error: 1, style: 0.5, check: 0.25, hint: 0.1 };
+  const LINT_SATURATION = 3;     // weighted findings in one paragraph that count as fully bad
+  const LOW_CONFIDENCE = 0.5;    // below this a Score answer is marked "?"
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const lintSeverity = (findings) => clamp01(findings.reduce((w, f) => w + (SEVERITY_WEIGHT[f.severity] || 0), 0) / LINT_SATURATION);
+  const levelSeverity = (score, levels) => clamp01(score / (levels - 1));
+  const answerSeverity = (id, answer) => (answer ? levelSeverity(answer.score, BY_ID[id].levels.length) : null);
+  function stateOf(sev) {
+    if (sev == null) return null;
+    return sev < 0.25 ? 'good' : sev < 0.55 ? 'fair' : 'revise';
+  }
+
+  // One paragraph's features, 0..1 each, higher = worse; null until the model has answered.
+  function featuresOf(findings, answers) {
+    if (!answers) return null;
+    const f = { rules: lintSeverity(findings) };
+    for (const id of MODEL_PARAGRAPH) {
+      if (!answers[id]) return null;
+      f[id] = answerSeverity(id, answers[id]);
+    }
+    return f;
+  }
+
+  // ── Verdict model ───────────────────────────────────
+  // y = bias + Σ wᵢ·featureᵢ on a 0 (good) … 2 (revise) scale; cut at 0.5 and 1.5.
+  // The default is the weighted mean of the criteria rescaled so that a mean severity
+  // of 0.2 sits on the good/fair line and 0.45 on the fair/revise line.
+  const VERDICTS = ['good', 'fair', 'revise'];
+  const LAMBDA = 3;          // how many verdicts' worth of pull towards the default weights
+  const MIN_TO_LEARN = 6;
+
+  function defaultModel() {
+    const total = FEATURES.reduce((s, id) => s + BY_ID[id].weight, 0);
+    return { bias: -0.3, weights: Object.fromEntries(FEATURES.map((id) => [id, 4 * BY_ID[id].weight / total])) };
+  }
+  function predict(model, f) {
+    let y = model.bias;
+    for (const id of FEATURES) y += model.weights[id] * f[id];
+    return y;
+  }
+  const verdictOf = (y) => (y < 0.5 ? 'good' : y < 1.5 ? 'fair' : 'revise');
+  const verdictIndex = (v) => VERDICTS.indexOf(v);
+
+  function solve(A, b) {
+    const n = b.length, M = A.map((row, i) => row.concat(b[i]));
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = c + 1; r < n; r++) {
+        const k = M[r][c] / M[c][c];
+        for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j];
+      }
+    }
+    const x = Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) {
+      let s = M[r][n];
+      for (let j = r + 1; j < n; j++) s -= M[r][j] * x[j];
+      x[r] = s / M[r][r];
+    }
+    return x;
+  }
+
+  // Ridge regression pulled towards the default weights, with no weight allowed below
+  // zero (a worse clarity score can never make a paragraph better): a weight that
+  // comes out negative is held at zero and the rest refitted.
+  function fit(samples, prior) {
+    const prior0 = [prior.bias].concat(FEATURES.map((id) => prior.weights[id]));
+    const p = prior0.length, held = new Set();
+    for (let round = 0; round < p; round++) {
+      const free = [];
+      for (let j = 0; j < p; j++) if (!held.has(j)) free.push(j);
+      const A = free.map(() => free.map(() => 0)), b = free.map(() => 0);
+      for (const s of samples) {
+        const row = [1].concat(FEATURES.map((id) => s.f[id]));
+        for (let a = 0; a < free.length; a++) {
+          b[a] += row[free[a]] * s.y;
+          for (let c = 0; c < free.length; c++) A[a][c] += row[free[a]] * row[free[c]];
+        }
+      }
+      for (let a = 0; a < free.length; a++) { A[a][a] += LAMBDA; b[a] += LAMBDA * prior0[free[a]]; }
+      const sol = solve(A, b), theta = Array(p).fill(0);
+      free.forEach((j, a) => { theta[j] = sol[a]; });
+      let worst = -1;
+      for (let j = 1; j < p; j++) if (!held.has(j) && theta[j] < -1e-12 && (worst < 0 || theta[j] < theta[worst])) worst = j;
+      if (worst < 0) return { bias: theta[0], weights: Object.fromEntries(FEATURES.map((id, k) => [id, theta[k + 1]])) };
+      held.add(worst);
+    }
+    return prior;
+  }
+
+  // Leave-one-out: each verdict is predicted by a model that never saw it.
+  function agreement(samples, prior) {
+    let learned = 0, baseline = 0;
+    samples.forEach((s, i) => {
+      const m = fit(samples.filter((_, k) => k !== i), prior);
+      if (verdictIndex(verdictOf(predict(m, s.f))) === s.y) learned++;
+      if (verdictIndex(verdictOf(predict(prior, s.f))) === s.y) baseline++;
+    });
+    const n = samples.length;
+    return { n, learned: n ? learned / n : null, baseline: n ? baseline / n : null };
+  }
+
+  function canLearn(samples) {
+    return samples.length >= MIN_TO_LEARN && new Set(samples.map((s) => s.y)).size >= 2;
+  }
+
+  // The document leans towards its worst paragraph; inconsistent terms can pull it down on their own.
+  const WORST_SHARE = 0.4;
+  function overall(ys, terminologySeverity) {
+    if (!ys.length) return null;
+    const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let y = (1 - WORST_SHARE) * mean + WORST_SHARE * Math.max(...ys);
+    const termY = terminologySeverity == null ? null : 2 * terminologySeverity;
+    const byTerms = termY != null && termY > y;
+    if (byTerms) y = termY;
+    return { y, verdict: verdictOf(y), byTerms };
+  }
+
+  // ── Importing past verdicts ─────────────────────────
+  const VERDICT_WORDS = {
+    good: ['ดี', 'good', 'ดีมาก', 'ผ่าน'],
+    fair: ['พอใช้', 'fair', 'ok', 'okay', 'พอได้'],
+    revise: ['ต้องแก้', 'แก้', 'revise', 'fix', 'bad', 'needs work', 'ไม่ผ่าน', 'ต้องแก้ไข'],
+  };
+  function parseVerdict(s) {
+    const k = String(s == null ? '' : s).trim().toLowerCase();
+    for (const v of VERDICTS) if (VERDICT_WORDS[v].includes(k)) return v;
+    return null;
+  }
+  const parseGenre = (s) => (/คำพิพากษา|คำสั่งศาล|judg|order/i.test(String(s || '')) ? 'judgment' : 'formal');
+
+  // Tab- or comma-separated, with Excel's quoting: "" inside quotes, line breaks inside a quoted cell.
+  function parseTable(raw) {
+    const text = String(raw).replace(/^﻿/, '');
+    const delim = text.includes('\t') ? '\t' : ',';
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+        else cell += ch;
+      } else if (ch === '"' && cell === '') quoted = true;
+      else if (ch === delim) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim() !== ''));
+  }
+
+  // Returns every row it could read, and names every row it could not.
+  function importVerdicts(raw) {
+    const trimmed = String(raw || '').trim();
+    const rows = [], problems = [];
+    if (!trimmed) return { rows, problems };
+    if (trimmed[0] === '{') {
+      let data;
+      try { data = JSON.parse(trimmed); } catch (e) { return { rows, problems: [{ line: 0, reason: 'not valid JSON' }] }; }
+      if (data.tool !== 'thai-writing-review' || !Array.isArray(data.examples)) return { rows, problems: [{ line: 0, reason: 'not a Thai Writing Review export' }] };
+      data.examples.forEach((e, i) => {
+        const verdict = VERDICTS.includes(e.verdict) ? e.verdict : parseVerdict(e.verdict);
+        if (!e.text || !String(e.text).trim()) problems.push({ line: i + 1, reason: 'no text' });
+        else if (!verdict) problems.push({ line: i + 1, reason: 'verdict "' + e.verdict + '" not recognised', preview: String(e.text).slice(0, 40) });
+        else rows.push({ text: String(e.text).trim(), verdict, genre: e.genre === 'judgment' ? 'judgment' : 'formal',
+          answers: data.criteriaVersion === CRITERIA_VERSION && e.answers ? e.answers : null });
+      });
+      return { rows, problems };
+    }
+    parseTable(trimmed).forEach((r, i) => {
+      const text = (r[0] || '').trim(), verdict = parseVerdict(r[1]);
+      if (i === 0 && !verdict && /text|ข้อความ|verdict|คำตัดสิน|ผล/i.test(r.join(' '))) { problems.push({ line: 1, reason: 'header row skipped', preview: r.join(' | ').slice(0, 40) }); return; }
+      if (!text) problems.push({ line: i + 1, reason: 'no text' });
+      else if (!verdict) problems.push({ line: i + 1, reason: 'verdict "' + (r[1] || '') + '" not recognised', preview: text.slice(0, 40) });
+      else rows.push({ text, verdict, genre: parseGenre(r[2]), answers: null });
+    });
+    return { rows, problems };
+  }
+
+  root.WritingReviewCore = {
+    lint, cues, CRITERIA, CRITERIA_VERSION, FEATURES, MODEL_PARAGRAPH, GENRES, LIMITS, VERDICTS, MIN_TO_LEARN, LOW_CONFIDENCE,
+    buildRequest, readAnswers, lintSeverity, levelSeverity, answerSeverity, stateOf, featuresOf,
+    defaultModel, predict, verdictOf, verdictIndex, fit, agreement, canLearn, overall,
+    parseVerdict, parseTable, importVerdicts,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const C = window.WritingReviewCore;
+
+  // ── State ───────────────────────────────────────────
+  const KEY = 'thaiWritingReview_v1';
+  const TOKEN_KEY = 'thaiWritingReview.token';
+  const DEFAULT_RELAY = 'https://juraxjk-legal-doc-mcp.onrender.com/typesafe/v1/systemone';
+  const CONCURRENCY = 4;
+  const VERDICT_LABEL = { good: 'Good · ดี', fair: 'Fair · พอใช้', revise: 'Revise · ต้องแก้' };
+  const SEV_LABEL = { error: 'error', style: 'style', check: 'check', hint: 'note', cue: 'cue' };
+
+  const S = {
+    genre: 'formal', text: '', relay: null,
+    useLearned: null,  // null = auto: whichever of learned/default agrees with you more
+    examples: [],      // { text, genre, verdict, answers|null, cv, source, at }
+    cache: {},         // genre|text → paragraph answers
+    docCache: {},      // genre|text → document answers
+    dismissed: [],     // genre|text|rule|start
+  };
+  let paras = [];
+  let busy = false;
+  let saveFailed = false;
+  const $ = (id) => document.getElementById(id);
+  const keyOf = (genre, text) => genre + '|' + text;
+
+  function save() {
+    // Pruned in place: a model check still in flight holds a reference to these objects.
+    const keep = new Set(paras.map((p) => p.key));
+    for (const k of Object.keys(S.cache)) if (!keep.has(k)) delete S.cache[k];
+    const docKey = keyOf(S.genre, docText());
+    for (const k of Object.keys(S.docCache)) if (k !== docKey) delete S.docCache[k];
+    try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; }
+    catch (e) { saveFailed = true; }
+  }
+  function load() {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* private mode */ }
+    if (st && typeof st === 'object') {
+      S.genre = st.genre === 'judgment' ? 'judgment' : 'formal';
+      S.text = typeof st.text === 'string' ? st.text : '';
+      S.relay = typeof st.relay === 'string' && st.relay ? st.relay : null;
+      S.useLearned = typeof st.useLearned === 'boolean' ? st.useLearned : null;
+      S.examples = Array.isArray(st.examples) ? st.examples.filter((e) => e && e.text && C.VERDICTS.includes(e.verdict)) : [];
+      S.cache = st.cache && typeof st.cache === 'object' ? st.cache : {};
+      S.docCache = st.docCache && typeof st.docCache === 'object' ? st.docCache : {};
+      S.dismissed = Array.isArray(st.dismissed) ? st.dismissed : [];
+    }
+  }
+  let token = '';
+  try { token = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { /* storage blocked */ }
+  function setToken(t) {
+    token = t.trim();
+    try { if (token) sessionStorage.setItem(TOKEN_KEY, token); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* storage blocked */ }
+  }
+  const relayUrl = () => S.relay || DEFAULT_RELAY;
+
+  // ── Derived ─────────────────────────────────────────
+  function splitParas(text) {
+    const parts = /\n\s*\n/.test(text) ? text.split(/\n\s*\n/) : text.split('\n');
+    return parts.map((s) => s.trim()).filter(Boolean);
+  }
+  const docText = () => paras.map((p) => p.text).join('\n\n');
+  function analyse() {
+    paras = splitParas(S.text).map((text) => {
+      const key = keyOf(S.genre, text);
+      return { text, key, lint: C.lint(text, S.genre), cues: C.cues(text), eligible: text.length >= C.LIMITS.minChars && text.length <= C.LIMITS.paragraph };
+    });
+  }
+  const notDismissed = (key) => (f) => !S.dismissed.includes(key + '|' + f.rule + '|' + f.start);
+  const liveFindings = (p) => p.lint.filter(notDismissed(p.key));
+  const exampleFor = (genre, text) => S.examples.find((e) => e.genre === genre && e.text === text) || null;
+  // Linting every stored verdict on every repaint would crawl once there are hundreds.
+  const featureMemo = new WeakMap();
+  function exampleFeatures(e) {
+    if (!e.answers || e.cv !== C.CRITERIA_VERSION) return null;
+    const m = featureMemo.get(e);
+    if (m && m.answers === e.answers && m.dismissed === S.dismissed.length) return m.f;
+    const f = C.featuresOf(C.lint(e.text, e.genre).filter(notDismissed(keyOf(e.genre, e.text))), e.answers);
+    featureMemo.set(e, { answers: e.answers, dismissed: S.dismissed.length, f });
+    return f;
+  }
+
+  function trainingSamples() {
+    const out = [];
+    for (const e of S.examples) {
+      const f = exampleFeatures(e);
+      if (f) out.push({ f, y: C.verdictIndex(e.verdict) });
+    }
+    return out;
+  }
+  let modelMemo = null;
+  let AM = null;   // the verdict model in force for this repaint
+  function activeModel() {
+    const samples = trainingSamples();
+    const memoKey = JSON.stringify(samples) + S.useLearned;
+    if (modelMemo && modelMemo.key === memoKey) return modelMemo.value;
+    const prior = C.defaultModel();
+    const learnable = C.canLearn(samples);
+    const learned = learnable ? C.fit(samples, prior) : null;
+    const stats = learnable ? C.agreement(samples, prior) : null;
+    const autoLearned = !!stats && stats.learned >= stats.baseline;
+    const useLearned = learnable && (S.useLearned == null ? autoLearned : S.useLearned);
+    const value = { prior, samples, learnable, learned, stats, autoLearned, model: useLearned ? learned : prior };
+    modelMemo = { key: memoKey, value };
+    return value;
+  }
+
+  function paraView(p) {
+    const answers = S.cache[p.key] || null;
+    const findings = liveFindings(p);
+    const f = C.featuresOf(findings, answers);
+    const ex = exampleFor(S.genre, p.text);
+    const predictedY = f ? C.predict(AM.model, f) : null;
+    return {
+      answers, findings, f, mine: ex ? ex.verdict : null,
+      predicted: predictedY == null ? null : C.verdictOf(predictedY),
+      y: ex ? C.verdictIndex(ex.verdict) : predictedY,
+    };
+  }
+
+  // ── Render ──────────────────────────────────────────
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v; else e.setAttribute(k, v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+    return e;
+  }
+  const verdictChip = (v, extra) => h('span', { class: 'verdict v-' + (v || 'none') }, v ? VERDICT_LABEL[v] : (extra || '—'));
+
+  function paint() {
+    document.querySelectorAll('#genreSeg .seg').forEach((b) => {
+      const on = b.dataset.genre === S.genre;
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    });
+    const eligible = paras.filter((p) => p.eligible).length;
+    $('paraCount').textContent = paras.length ? paras.length + ' paragraph' + (paras.length > 1 ? 's' : '') + (eligible < paras.length ? ' · ' + (paras.length - eligible) + ' too short or too long for the model' : '') : '';
+    $('relay').value = relayUrl();
+    $('relayField').classList.toggle('changed', !!S.relay);
+    $('btnRun').disabled = busy || !paras.length;
+    AM = activeModel();
+    renderParas(); renderOverall(); renderLearning();
+  }
+
+  function markedText(p, findings) {
+    const nodes = [];
+    let pos = 0;
+    for (const f of findings) {
+      if (f.start < pos) continue;
+      if (f.start > pos) nodes.push(p.text.slice(pos, f.start));
+      nodes.push(h('mark', { class: 'sev-' + f.severity, title: f.message }, p.text.slice(f.start, f.end)));
+      pos = f.end;
+    }
+    nodes.push(p.text.slice(pos));
+    return nodes;
+  }
+
+  function renderParas() {
+    const host = $('paras');
+    if (!paras.length) { host.replaceChildren(h('div', { class: 'empty-hint' }, 'Paste a draft in step 1. Nothing to review yet.')); return; }
+    host.replaceChildren(...paras.map((p, i) => {
+      const v = paraView(p);
+      const head = h('div', { class: 'para-head' },
+        h('span', { class: 'no' }, '¶ ' + (i + 1)),
+        v.predicted ? h('span', { title: 'The tool\'s verdict' + (v.mine ? ' (yours overrides it)' : '') }, 'Tool: ', verdictChip(v.predicted)) : null,
+        h('span', { class: 'spacer' }),
+        p.eligible ? h('span', { class: 'yours', role: 'group', 'aria-label': 'Your verdict for paragraph ' + (i + 1) },
+          h('span', { class: 'lbl' }, 'Yours'),
+          C.VERDICTS.map((vv) => h('button', { type: 'button', 'data-verdict': vv, 'data-key': p.key, class: v.mine === vv ? 'on' : null,
+            'aria-pressed': String(v.mine === vv), title: VERDICT_LABEL[vv] + (v.mine === vv ? ' — click again to remove' : '') }, VERDICT_LABEL[vv].split(' · ')[0]))) : null);
+      const strip = v.answers ? h('div', { class: 'crit-strip' }, C.CRITERIA.filter((c) => c.scope === 'paragraph').map((c) => {
+        const sev = c.id === 'rules' ? C.lintSeverity(v.findings) : C.answerSeverity(c.id, v.answers[c.id]);
+        const st = C.stateOf(sev), conf = c.id === 'rules' ? null : v.answers[c.id] && v.answers[c.id].confidence;
+        const low = conf != null && conf < C.LOW_CONFIDENCE;
+        return h('span', { class: 'crit-chip s-' + st, title: c.nameTh + ' — ' + st + (low ? ' (the model is unsure)' : '') }, c.short + (low ? ' ?' : ''));
+      })) : null;
+      const findings = v.findings.length ? h('ul', { class: 'findings' }, v.findings.map((f) => h('li', null,
+        h('span', { class: 'sev sev-' + f.severity }, SEV_LABEL[f.severity]),
+        h('span', null, '“' + f.text + '” ' + f.message),
+        f.suggest ? h('span', { class: 'sugg' }, '→ ' + f.suggest) : null,
+        h('span', { class: 'src' }, f.source),
+        h('button', { type: 'button', class: 'x', title: 'Not a problem here — dismiss', 'data-dismiss': p.key + '|' + f.rule + '|' + f.start }, '×')))) : null;
+      const cueNote = p.cues.length ? h('div', { class: 'para-note' }, 'Reads as pasted or machine-made in places: ' + [...new Set(p.cues.map((c) => c.message))].join(' · ')) : null;
+      const status = !p.eligible ? h('div', { class: 'para-note' }, p.text.length < C.LIMITS.minChars ? 'Too short for the model (a heading?) — rules only.' : 'Longer than ' + C.LIMITS.paragraph + ' characters — split it to use the model.')
+        : !v.answers ? h('div', { class: 'para-note' }, 'Not checked by the model yet.') : null;
+      return h('article', { class: 'para', 'data-key': p.key }, head, h('p', { class: 'para-text' }, markedText(p, v.findings)), strip, findings, cueNote, status);
+    }));
+  }
+
+  function docSeverity() {
+    const d = S.docCache[keyOf(S.genre, docText())];
+    return d && d.terminology ? C.answerSeverity('terminology', d.terminology) : null;
+  }
+
+  function renderOverall() {
+    const views = paras.filter((p) => p.eligible).map(paraView);
+    const ys = views.map((v) => v.y).filter((y) => y != null);
+    const termSev = paras.length >= 2 ? docSeverity() : null;
+    const o = C.overall(ys, termSev);
+    const am = AM;
+    const missing = views.length - ys.length;
+    const basis = !paras.length ? 'Paste a draft to begin.'
+      : !o ? 'Run the model check for a verdict. Rule findings are already marked in the text.'
+      : [missing ? 'Partial: ' + missing + ' of ' + views.length + ' paragraphs still unchecked.' : null,
+         'Leans towards the weakest paragraph' + (o.byTerms ? '; pulled down by inconsistent terms.' : '.'),
+         am.model === am.learned ? 'Weighted as you weigh it (learned from ' + am.samples.length + ' verdicts).' : 'Default weights.'].filter(Boolean).join(' ');
+    $('overall').replaceChildren(h('div', { class: 'overall' }, verdictChip(o && o.verdict, 'Not yet')), h('div', { class: 'overall-basis' }, basis));
+
+    const rows = C.CRITERIA.map((c) => {
+      let sev = null;
+      if (c.scope === 'document') sev = termSev;
+      else {
+        const vals = views.map((v) => (c.id === 'rules' ? C.lintSeverity(v.findings) : v.answers ? C.answerSeverity(c.id, v.answers[c.id]) : null)).filter((x) => x != null);
+        if (vals.length) sev = 0.6 * vals.reduce((a, b) => a + b, 0) / vals.length + 0.4 * Math.max(...vals);
+      }
+      const st = C.stateOf(sev);
+      return h('tr', { 'data-criterion': c.id },
+        h('td', null, h('span', { class: 'nm' }, c.nameEn), h('span', { class: 'th' }, c.nameTh)),
+        h('td', { class: 'st' }, st ? verdictChip(st) : h('span', { class: 'hint' }, c.kind === 'rules' ? '—' : c.scope === 'document' && paras.length < 2 ? 'needs 2+ ¶' : 'model')));
+    });
+    $('criteria').replaceChildren(h('tbody', null, rows));
+  }
+
+  function renderLearning() {
+    const am = AM;
+    const total = S.examples.length;
+    const waiting = S.examples.filter((e) => !exampleFeatures(e)).length;
+    const out = [h('div', { class: 'learn-stat' }, 'Your verdicts: ', h('b', null, total),
+      waiting ? ' · ' + waiting + ' waiting for the model' : '')];
+    if (!am.learnable) {
+      out.push(h('p', { class: 'hint', style: 'margin:6px 0 0' }, 'Give verdicts on paragraphs (or import past ones). Learning starts at ' + C.MIN_TO_LEARN +
+        ' verdicts that the model has scored, with at least two different verdicts among them. Until then the default weights are used.'));
+    } else {
+      const s = am.stats;
+      out.push(h('div', { class: 'learn-stat' }, 'Agrees with you: ', h('b', null, Math.round(s.learned * 100) + '%'),
+        ' learned · ', h('b', null, Math.round(s.baseline * 100) + '%'), ' default', h('span', { class: 'hint' }, ' (each verdict predicted without seeing it, over ' + s.n + ')')));
+      const sum = (m) => C.FEATURES.reduce((a, id) => a + m.weights[id], 0) || 1;
+      const sl = sum(am.learned), sp = sum(am.prior);
+      out.push(h('div', { class: 'bars', 'aria-label': 'What weighs most for you' }, h('div', { class: 'hint', style: 'margin-bottom:4px' }, 'What weighs most for you (bar = learned, tick = default):'),
+        C.FEATURES.map((id) => {
+          const c = C.CRITERIA.find((x) => x.id === id), share = am.learned.weights[id] / sl, def = am.prior.weights[id] / sp;
+          return h('div', { class: 'bar-row' }, h('span', null, c.short), h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(share * 100) + '%' }), h('b', { style: 'left:' + Math.round(def * 100) + '%' })), h('span', { class: 'pct' }, Math.round(share * 100) + '%'));
+        })));
+      const cb = h('input', { type: 'checkbox', id: 'useLearned' });
+      cb.checked = am.model === am.learned;
+      out.push(h('div', { class: 'auto-field' + (S.useLearned == null ? '' : ' changed'), id: 'useLearnedField' },
+        h('label', { class: 'check-line', style: 'margin:0' }, cb, 'Use what it learned'),
+        h('button', { type: 'button', class: 'reset-auto', id: 'useLearnedReset', title: 'Back to automatic' }, '↻')),
+        h('div', { class: 'hint' }, S.useLearned == null
+          ? 'Automatic: ' + (am.autoLearned ? 'the learned weights agree with you at least as often, so they are used.' : 'the default weights still agree with you more often, so they are used.')
+          : 'Set by you. ↻ returns to choosing whichever agrees with you more.'));
+    }
+    if (saveFailed) out.push(h('div', { class: 'callout amber' }, 'This browser refused to save — export your verdicts so they are not lost.'));
+    out.push(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'button small', id: 'btnScoreWaiting', disabled: !waiting || busy ? '' : null }, 'Score ' + (waiting || '') + ' waiting'),
+      h('button', { type: 'button', class: 'button small', id: 'btnExportLearning', disabled: total ? null : '' }, 'Export'),
+      h('button', { type: 'button', class: 'button small', id: 'btnClearLearning', disabled: total ? null : '' }, 'Clear')));
+    $('learning').replaceChildren(...out);
+  }
+
+  // ── Model calls ─────────────────────────────────────
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function failureText(status, body) {
+    const said = body && (body.error || body.message) ? ' (' + (body.error || body.message) + ')' : '';
+    if (status === 401) return 'TypeSafe did not accept the token' + said + '.';
+    if (status === 403) return 'The relay does not answer this page\'s address (' + location.origin + '). Use the published site or the local preview on port 8788.';
+    if (status === 413) return 'A paragraph is too long for the relay.';
+    if (status === 422) return 'TypeSafe rejected the question format (422).';
+    if (status === 429 || status === 529) return 'TypeSafe is busy — try again shortly.';
+    if (status === 502) return 'The relay could not reach TypeSafe.';
+    return 'The model check failed (' + status + ')' + said + '.';
+  }
+  async function ask(text, genre, scope) {
+    const payload = C.buildRequest(text, genre, scope);
+    for (let attempt = 0; ; attempt++) {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 90000);
+      let res;
+      try {
+        res = await fetch(relayUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload), signal: ctrl.signal });
+      } catch (e) {
+        throw new Error(e.name === 'AbortError' ? 'The relay did not answer within 90 seconds.' : 'Could not reach the relay — it may still be waking up. Try again in a minute.');
+      } finally { clearTimeout(timer); }
+      if ((res.status === 429 || res.status === 529) && attempt < 2) { await sleep(800 * 2 ** attempt); continue; }
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(failureText(res.status, body));
+      return C.readAnswers(scope, body);
+    }
+  }
+
+  async function runJobs(jobs, label) {
+    if (!token) { setStatus('Paste a TypeSafe token first.', true); $('token').focus(); return; }
+    if (!jobs.length) { setStatus('Nothing new to check.'); return; }
+    busy = true; paint();
+    let done = 0, firstError = null, next = 0;
+    const tick = () => setStatus(label + ' ' + done + ' / ' + jobs.length + '…');
+    tick();
+    const waking = setTimeout(() => { if (!done && busy) setStatus('Waking the relay — the first check after a quiet spell can take up to a minute…'); }, 5000);
+    async function worker() {
+      while (next < jobs.length && !firstError) {
+        const job = jobs[next++];
+        try { await job(); } catch (e) { firstError = firstError || e; }
+        done++; tick(); save(); paint();
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, worker));
+    clearTimeout(waking);
+    busy = false; save(); paint();
+    setStatus(firstError ? 'Stopped: ' + firstError.message : 'Done — ' + done + ' checked.', !!firstError);
+  }
+
+  function runModel() {
+    const genre = S.genre;
+    const jobs = paras.filter((p) => p.eligible && !S.cache[p.key]).map((p) => async () => {
+      const answers = await ask(p.text, genre, 'paragraph');
+      S.cache[p.key] = answers;
+      const ex = exampleFor(genre, p.text);
+      if (ex && !exampleFeatures(ex)) { ex.answers = answers; ex.cv = C.CRITERIA_VERSION; }
+    });
+    const dt = docText(), dk = keyOf(genre, dt);
+    if (paras.length >= 2 && dt.length <= C.LIMITS.document && !S.docCache[dk]) jobs.push(async () => { const answers = await ask(dt, genre, 'document'); S.docCache[dk] = answers; });
+    runJobs(jobs, 'Checked');
+  }
+
+  function scoreWaiting() {
+    const jobs = S.examples.filter((e) => !exampleFeatures(e) && e.text.length <= C.LIMITS.paragraph).map((e) => async () => {
+      e.answers = await ask(e.text, e.genre, 'paragraph'); e.cv = C.CRITERIA_VERSION;
+    });
+    runJobs(jobs, 'Scored');
+  }
+  function setStatus(msg, isErr) { const el = $('runStatus'); el.textContent = msg || ''; el.classList.toggle('err', !!isErr); }
+
+  // ── Verdicts, import, export ────────────────────────
+  function setVerdict(key, verdict) {
+    const p = paras.find((x) => x.key === key);
+    if (!p) return;
+    const ex = exampleFor(S.genre, p.text);
+    if (ex && ex.verdict === verdict) S.examples.splice(S.examples.indexOf(ex), 1);
+    else if (ex) { ex.verdict = verdict; ex.at = new Date().toISOString(); }
+    else S.examples.push({ text: p.text, genre: S.genre, verdict, answers: S.cache[p.key] || null, cv: S.cache[p.key] ? C.CRITERIA_VERSION : null, source: 'review', at: new Date().toISOString() });
+    save(); paint();
+  }
+
+  function addImported(raw) {
+    const { rows, problems } = C.importVerdicts(raw);
+    let added = 0, filled = 0;
+    const kept = [];
+    for (const r of rows) {
+      const ex = exampleFor(r.genre, r.text);
+      if (!ex) { S.examples.push({ text: r.text, genre: r.genre, verdict: r.verdict, answers: r.answers, cv: r.answers ? C.CRITERIA_VERSION : null, source: 'import', at: new Date().toISOString() }); added++; continue; }
+      if (ex.verdict !== r.verdict) kept.push(r.text.slice(0, 40) + '… (yours: ' + ex.verdict + ', file: ' + r.verdict + ')');
+      if (!exampleFeatures(ex) && r.answers) { ex.answers = r.answers; ex.cv = C.CRITERIA_VERSION; filled++; }
+    }
+    save(); paint();
+    const rep = [h('div', null, 'Added ' + added + ' verdict' + (added === 1 ? '' : 's') + (filled ? ', filled model scores for ' + filled : '') + '.' +
+      (rows.length - added ? ' ' + (rows.length - added) + ' already here.' : ''))];
+    if (kept.length) rep.push(h('div', null, 'Kept your current verdict where the file differs:'), h('ul', null, kept.map((k) => h('li', null, k))));
+    if (problems.length) rep.push(h('div', null, 'Not added (' + problems.length + '):'), h('ul', null, problems.map((pr) => h('li', null, (pr.line ? 'row ' + pr.line + ': ' : '') + pr.reason + (pr.preview ? ' — ' + pr.preview : '')))));
+    const waiting = S.examples.filter((e) => !exampleFeatures(e)).length;
+    if (waiting) rep.push(h('div', { class: 'hint' }, waiting + ' verdict(s) need the model\'s scores before they teach anything — use "Score waiting".'));
+    $('importReport').replaceChildren(...rep);
+    return added;
+  }
+
+  function exportLearning() {
+    const data = { tool: 'thai-writing-review', version: 1, criteriaVersion: C.CRITERIA_VERSION, savedAt: new Date().toISOString(),
+      examples: S.examples.map((e) => ({ text: e.text, genre: e.genre, verdict: e.verdict, answers: e.cv === C.CRITERIA_VERSION ? e.answers : null, source: e.source, at: e.at })) };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'thai-writing-review-verdicts-' + new Date().toISOString().slice(0, 10) + '.json' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function summaryText() {
+    const views = paras.map(paraView);
+    const termSev = paras.length >= 2 ? docSeverity() : null;
+    const o = C.overall(views.filter((v, i) => paras[i].eligible).map((v) => v.y).filter((y) => y != null), termSev);
+    const lines = ['Thai Writing Review — ' + (o ? VERDICT_LABEL[o.verdict] : 'not yet checked by the model'), ''];
+    paras.forEach((p, i) => {
+      const v = views[i];
+      lines.push('¶ ' + (i + 1) + (v.mine ? ' — ' + VERDICT_LABEL[v.mine] + ' (reviewer)' : v.predicted ? ' — ' + VERDICT_LABEL[v.predicted] : ''));
+      if (v.answers) {
+        const weak = C.CRITERIA.filter((c) => c.scope === 'paragraph' && c.kind === 'score' && C.stateOf(C.answerSeverity(c.id, v.answers[c.id])) !== 'good');
+        if (weak.length) lines.push('   ' + weak.map((c) => c.nameTh + ': ' + (C.stateOf(C.answerSeverity(c.id, v.answers[c.id])) === 'revise' ? 'ต้องแก้' : 'พอใช้')).join(' · '));
+      }
+      for (const f of v.findings) lines.push('   - “' + f.text + '” ' + f.message + (f.suggest ? ' → ' + f.suggest : ''));
+    });
+    if (termSev != null && C.stateOf(termSev) !== 'good') lines.push('', 'ทั้งเอกสาร: ใช้ถ้อยคำไม่สม่ำเสมอ (' + (C.stateOf(termSev) === 'revise' ? 'ต้องแก้' : 'พอใช้') + ')');
+    return lines.join('\n');
+  }
+
+  // ── Wiring ──────────────────────────────────────────
+  const EXAMPLE = 'ศาลได้พิเคราะห์พยานหลักฐานโดยละเอียดถี่ถ้วนแล้ว เห็นว่าจำเลยบังอาจทำการจับกุมผู้เสียหายและเอาไปซึ่งโทรศัพท์มือถือ ที่จำเลยเพียรนำสืบว่ารับสารภาพโดยดีเพราะถูกซ้อมที่โรงพัก ฟังไม่ขึ้น ควรลดโทษให้กึ่งหนึ่ง\n\n' +
+    'ในยุคปัจจุบัน การคุ้มครองสิทธิเป็นสิ่งสำคัญที่จะต้องพิจารณา ในส่วนของจำเลยนั้น จึงสามารถสรุปได้ว่าโจทก์แจ้งความกับพนักงานสอบสวนแล้วนะครับ\n\n' +
+    'จำเลยให้การรับสารภาพ ศาลจึงลงโทษจำคุกจำเลยตามประมวลกฎหมายอาญา มาตรา 335 (1) (7)';
+
+  let typingTimer = null;
+  function onText() { S.text = $('text').value; clearTimeout(typingTimer); typingTimer = setTimeout(() => { analyse(); save(); paint(); }, 250); }
+
+  function wire() {
+    $('text').addEventListener('input', onText);
+    $('genreSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-genre]');
+      if (!b) return;
+      S.genre = b.dataset.genre; analyse(); save(); paint();
+    });
+    $('btnExample').addEventListener('click', () => {
+      if (S.text.trim() && !confirm('Replace the text in step 1 with the example?')) return;
+      S.genre = 'judgment'; S.text = EXAMPLE; $('text').value = EXAMPLE; analyse(); save(); paint();
+    });
+    $('token').value = token;
+    $('token').addEventListener('input', () => setToken($('token').value));
+    $('btnShowToken').addEventListener('click', () => {
+      const t = $('token'), show = t.type === 'password';
+      t.type = show ? 'text' : 'password'; $('btnShowToken').textContent = show ? 'Hide' : 'Show';
+    });
+    $('btnForgetToken').addEventListener('click', () => { setToken(''); $('token').value = ''; setStatus('Token forgotten.'); });
+    $('relay').addEventListener('change', () => { const v = $('relay').value.trim(); S.relay = v && v !== DEFAULT_RELAY ? v : null; save(); paint(); });
+    $('relayReset').addEventListener('click', () => { if (!S.relay) return; S.relay = null; save(); paint(); });
+    $('btnRun').addEventListener('click', runModel);
+
+    $('paras').addEventListener('click', (e) => {
+      const vb = e.target.closest('[data-verdict]');
+      if (vb) { setVerdict(vb.dataset.key, vb.dataset.verdict); return; }
+      const xb = e.target.closest('[data-dismiss]');
+      if (xb) { S.dismissed.push(xb.dataset.dismiss); save(); paint(); }
+    });
+
+    $('learning').addEventListener('click', (e) => {
+      const id = e.target.closest('button') && e.target.closest('button').id;
+      if (id === 'useLearnedReset') { if (S.useLearned != null) { S.useLearned = null; save(); paint(); } }
+      else if (id === 'btnScoreWaiting') scoreWaiting();
+      else if (id === 'btnExportLearning') exportLearning();
+      else if (id === 'btnClearLearning') {
+        if (!confirm('Delete all ' + S.examples.length + ' of your verdicts from this browser? Export them first if you may want them back.')) return;
+        S.examples = []; save(); paint();
+      }
+    });
+    $('learning').addEventListener('change', (e) => { if (e.target.id === 'useLearned') { S.useLearned = e.target.checked; save(); paint(); } });
+
+    $('btnImport').addEventListener('click', () => { if (addImported($('importText').value)) $('importText').value = ''; });
+    $('importFile').addEventListener('change', async () => {
+      const file = $('importFile').files[0];
+      if (!file) return;
+      addImported(await file.text());
+      $('importFile').value = '';
+    });
+
+    $('btnCopy').addEventListener('click', async () => {
+      const b = $('btnCopy');
+      try { await navigator.clipboard.writeText(summaryText()); b.classList.add('copied'); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Copy blocked by the browser'; }
+      setTimeout(() => { b.classList.remove('copied'); b.textContent = 'Copy summary'; }, 1300);
+    });
+    $('btnReset').addEventListener('click', () => {
+      if (S.text.trim() && !confirm('Clear the text and its results? Your verdicts stay.')) return;
+      S.text = ''; S.cache = {}; S.docCache = {}; S.dismissed = []; $('text').value = ''; analyse(); save(); paint(); setStatus('');
+    });
+  }
+
+  load();
+  $('text').value = S.text;
+  analyse();
+  wire();
+  paint();
+})();
+</script>
+</body>
+</html>

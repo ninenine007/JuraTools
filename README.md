@@ -21,6 +21,8 @@ Tools are grouped into collections, each with its own hub page:
 | `tools/` | Local scripts — `srv-to-paragraphs`, and `contract-corpus` (the Python pipeline that builds the corpus file for Corpus Tools) |
 | `mcp-server/` | MCP server exposing the document generators as callable tools — the browser tools stay the source of truth and their templates are extracted from them by `scripts/extract-templates.mjs` |
 
-Standalone tools (`ccc-default-interest.html`, `intestate-succession.html`, `copywork.html`, `marginalia.html`) live at the root next to `index.html`.
+Standalone tools (`ccc-default-interest.html`, `intestate-succession.html`, `copywork.html`, `marginalia.html`, `thai-writing-review.html`) live at the root next to `index.html`.
+
+`thai-writing-review.html` is the one tool that sends data out: its rule checks run in the browser like everything else, but its model check sends each paragraph to TypeSafe (api.typesafe.ai) with a token the user pastes for the session. TypeSafe refuses browser calls, so the request goes through a pass-through relay (`/typesafe/v1/systemone` on the juraxjk-legal-doc-mcp Render service) that answers only this site and `localhost:8788`, and stores nothing.
 
 Old root-level tool URLs redirect to their new locations via `404.html` on GitHub Pages.
