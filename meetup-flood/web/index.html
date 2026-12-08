@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangkok Meetup Flood</title>
+<meta name="claude:search" content="An interactive night map of Bangkok where you click to place two to six friends and watch coloured floods spread from each of them along real roads, expressways and BTS, MRT and rail lines. It then marks the fairest meeting point and the one with the least total travel, with each friend's travel time and mode. Similar to a Voronoi or isochrone map, or a 'where should we meet' planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful: a night-time city toy
+   IDEA the neon flood map from short-video "where should friends meet" reels
+   PICTURE the whole city road network as a live glowing canvas that floods from each friend
+   COLOUR fixed night palette: ink-navy ground, neon friend colours, deep-blue river, brass city edge
+   TYPE Space Grotesk for titles and figures + Inter for text
+   LAYOUT laptop: map fills the left, 360px panel right; phone: map on top (62svh), panel below */
+:root{color-scheme:dark;--bg:#05070f;--panel:#0b0f1d;--line:#1d2440;--ink:#eef1ff;--mute:#9aa3c7;--brass:#b08a3a;--accent:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100%}
+.map{position:relative;overflow:hidden;touch-action:none;cursor:crosshair;background:radial-gradient(ellipse at 50% 45%,#0b1126 0%,#05070f 70%)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0}
+#glow{filter:blur(5px) saturate(1.4);mix-blend-mode:screen;opacity:.95}
+#over{cursor:inherit}
+.hud{position:absolute;left:16px;top:14px;pointer-events:none;max-width:calc(100% - 32px)}
+.hud h1{font:700 clamp(24px,3.2vw,40px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0;color:#ff3d9a;text-shadow:0 0 18px #ff3d9a66}
+.hud h1 span{color:var(--ink);font-weight:500;font-size:.6em;text-shadow:none}
+.hud p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.clock{position:absolute;right:16px;top:14px;font:700 28px/1 "Space Grotesk",sans-serif;color:var(--ink);pointer-events:none;text-align:right;font-variant-numeric:tabular-nums}
+.clock small{display:block;font:500 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
+.toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#141a33;border:1px solid var(--line);padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5;text-align:center;padding:16px}
+.loading b{font:700 22px "Space Grotesk",sans-serif;display:block;margin-bottom:10px}
+.bar{width:min(320px,70vw);height:6px;background:#141a33;border-radius:3px;overflow:hidden;margin:0 auto}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3d9a,#4d8dff)}
+.credit{position:absolute;left:12px;bottom:8px;font-size:12px;color:#7a83a8;pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px 18px 28px;display:flex;flex-direction:column;gap:20px}
+h2{font:700 13px/1.2 Inter,sans-serif;color:var(--mute);margin:0 0 8px;letter-spacing:.01em}
+.empty{border:1px dashed #2c3560;border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
+.empty button{margin-top:10px}
+.friends{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.friend{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;background:#10152a;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px}
+.dot{width:14px;height:14px;border-radius:50%;box-shadow:0 0 10px currentColor;background:currentColor}
+.friend input{width:100%;background:transparent;border:0;color:var(--ink);font:600 16px Inter,sans-serif;padding:2px 0;border-bottom:1px solid transparent}
+.friend input:focus{outline:none;border-bottom-color:#4d8dff}
+.friend small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{font:600 14px Inter,sans-serif;color:var(--ink);background:#161c38;border:1px solid #2a3360;border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover{background:#1d2548}
+button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offset:2px}
+.x{min-height:36px;width:36px;padding:0;background:transparent;border-color:transparent;color:var(--mute);font-size:20px;line-height:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#10152a;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#252e5c;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.meet{border-radius:14px;padding:14px;background:#10152a;border:1px solid var(--line)}
+.meet.a{border-color:#ffffff55}
+.meet.b{border-color:#ffd23d66}
+.meet h3{margin:0;font:700 15px Inter,sans-serif;display:flex;gap:8px;align-items:center}
+.pin{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font:700 12px "Space Grotesk",sans-serif;color:#05070f}
+.meet .big{font:700 30px/1.1 "Space Grotesk",sans-serif;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+.meet .big small{font:500 14px Inter,sans-serif;color:var(--mute)}
+.meet .where{color:var(--mute);font-size:13px;margin-bottom:8px}
+.trips{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;font-size:14px;align-items:center}
+.trips .t{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.trips .m{color:var(--mute);font-size:13px;white-space:nowrap}
+.note{color:var(--mute);font-size:13px}
+.note summary{cursor:pointer;color:var(--ink);font-weight:600}
+.note ul{padding-left:18px;margin:8px 0 0}
+@media(max-width:760px){
+ body{overflow:auto}
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:62svh auto;height:auto}
+ aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+ .clock{font-size:22px}
+ .hud h1 span{display:block;margin-top:2px}
+}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="map" id="map">
+  <canvas id="base"></canvas><canvas id="flood"></canvas><canvas id="glow"></canvas><canvas id="over"></canvas>
+  <div class="hud"><h1>Where should we meet? <span id="roadCount"></span></h1><p id="hint">Loading the Bangkok road and rail network…</p></div>
+  <div class="clock" id="clock"></div>
+  <div class="toast" id="toast"></div>
+  <div class="credit">© OpenStreetMap contributors</div>
+  <div class="loading" id="loading"><div><b>Loading Bangkok</b><div class="bar"><i id="prog"></i></div><p class="note" id="progText">Starting…</p></div></div>
+ </div>
+ <aside>
+  <section>
+   <h2>Friends</h2>
+   <ul class="friends" id="friends"></ul>
+   <div class="empty" id="empty">Click anywhere on a road in Bangkok to place a friend. Add 2 to 6 people. Drag a marker to move it.
+    <div><button id="example" type="button">Try the reel’s four friends</button></div></div>
+  </section>
+  <section>
+   <h2>Traffic</h2>
+   <div class="seg" role="group" aria-label="Traffic">
+    <button id="off" type="button" aria-pressed="true">Off-peak</button>
+    <button id="rush" type="button" aria-pressed="false">Rush hour</button>
+   </div>
+  </section>
+  <section id="results" hidden>
+   <h2>Meeting points</h2>
+   <div style="display:flex;flex-direction:column;gap:10px" id="meets"></div>
+  </section>
+  <div class="row">
+   <button id="replay" type="button">Replay flood</button>
+   <button id="clear" type="button">Clear all</button>
+  </div>
+  <details class="note">
+   <summary>How travel time is worked out</summary>
+   <ul>
+    <li>Each friend takes whichever is faster to each road: car or taxi (expressways included), or walking plus BTS, MRT, Airport Rail Link and SRT Red Lines. Car and train are not combined on one trip.</li>
+    <li>Car: 4 min to get going, then speeds by road type. Off-peak: expressway 80, main roads 40, small roads 20 km/h. Rush hour: about 45, 17 and 12 km/h.</li>
+    <li>Rail: walk at 4.8 km/h to the station, 2 min to reach the platform, half a headway of waiting (2 to 8 min), trains at 32 to 50 km/h with short stops, 1.5 min to exit. Changing lines means exiting and walking.</li>
+    <li>The fairest point keeps the longest trip as short as possible. The least-total point keeps the sum of all trips smallest.</li>
+    <li>Estimates only, not live traffic or timetables. Road and rail data from OpenStreetMap.</li>
+   </ul>
+  </details>
+ </aside>
+</div>
+<script>
+{
+const COLORS=['#ff3d9a','#3dffb5','#4d8dff','#ff7a59','#ffd23d','#b57bff'];
+// speeds km/h by road class [off-peak, rush], index matches meta.classes
+const SPEED={motorway:[80,45],motorway_link:[50,30],trunk:[55,22],trunk_link:[40,20],primary:[40,17],primary_link:[30,15],secondary:[32,14],secondary_link:[25,12],tertiary:[28,13],tertiary_link:[22,12],unclassified:[22,12],residential:[20,12]};
+const WIDTH={motorway:2.2,motorway_link:1.2,trunk:1.9,trunk_link:1.1,primary:1.6,primary_link:1,secondary:1.25,secondary_link:.9,tertiary:1,tertiary_link:.8,unclassified:.7,residential:.6};
+const WALK=80, DRIVE_START=4, ACCESS=2, EGRESS=1.5; // m/min, minutes
+const EXAMPLE=[['Mint',13.8475,100.5696],['Krit',13.7787,100.4762],['Pim',13.7046,100.5033],['Arthit',13.7234,100.5853]];
+const $=id=>document.getElementById(id);
+let M,N,E,nodeXY,eU,eV,eLen,eCls,eOne,gOff,gXY,cls,walkOK,validNode;
+let drive,transit,stops=[],segs=[],stationNames=[];
+let friends=[],rush=false,result=null;
+let view={s:1,ox:0,oy:0},drawn={s:1,ox:0,oy:0};
+let order=null,edgeT=null,edgeOwn=null,animStart=0,animIdx=0,Tend=1,Tnow=0,animating=false;
+const map=$('map'),base=$('base'),flood=$('flood'),glow=$('glow'),over=$('over');
+const ctxB=base.getContext('2d'),ctxF=flood.getContext('2d'),ctxG=glow.getContext('2d'),ctxO=over.getContext('2d');
+let W=0,H=0,DPR=1;
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2600)}
+
+async function fetchProgress(url,label,share,from){
+ const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+ const total=+r.headers.get('Content-Length')||0,reader=r.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;
+  $('prog').style.width=(from+(total?got/total:0.5)*share)*100+'%';$('progText').textContent=`${label}: ${(got/1e6).toFixed(1)} MB`+(total?` of ${(total/1e6).toFixed(1)} MB`:'')}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer;
+}
+
+async function load(){
+ M=JSON.parse(new TextDecoder().decode(await fetchProgress('data/meta.json','Rail lines and city outline',.1,0)));
+ const buf=await fetchProgress('data/network.bin','Road network',.85,.1);
+ const T={i:Int32Array,I:Uint32Array,f:Float32Array,B:Uint8Array};
+ const v=k=>{const l=M.layout[k];return new T[l.type](buf,l.offset,l.count)};
+ nodeXY=v('nodeXY');eU=v('edgeU');eV=v('edgeV');eLen=v('edgeLen');eCls=v('edgeCls');eOne=v('edgeOneway');gOff=v('geomOff');gXY=v('geomXY');
+ N=M.counts.nodes;E=M.counts.edges;cls=M.classes;
+ $('progText').textContent='Building the travel graph…';await new Promise(r=>setTimeout(r,20));
+ buildGraphs();
+ $('loading').remove();
+ $('hint').textContent='Click a road to add a friend. Scroll or pinch to zoom.';
+ resize();fitView();redrawAll();
+}
+
+function csr(n,arcs){ // arcs: array of [from,to,ref,kind]
+ const off=new Uint32Array(n+1);for(const a of arcs)off[a[0]+1]++;for(let i=0;i<n;i++)off[i+1]+=off[i];
+ const m=arcs.length,to=new Int32Array(m),ref=new Int32Array(m),kind=new Uint8Array(m),from=new Int32Array(m),pos=off.slice(0,n);
+ for(const a of arcs){const k=pos[a[0]]++;to[k]=a[1];ref[k]=a[2];kind[k]=a[3];from[k]=a[0]}
+ return {n,off,to,ref,kind,from,w:[null,null]};
+}
+
+function buildGraphs(){
+ walkOK=new Uint8Array(E);validNode=new Uint8Array(N);
+ const dArcs=[],tArcs=[];
+ for(let e=0;e<E;e++){
+  const u=eU[e],v=eV[e],c=cls[eCls[e]];
+  dArcs.push([u,v,e,0]);if(!eOne[e])dArcs.push([v,u,e,0]);
+  if(c!=='motorway'&&c!=='motorway_link'){walkOK[e]=1;validNode[u]=validNode[v]=1;tArcs.push([u,v,e,0],[v,u,e,0])}
+ }
+ // rail: one graph node per stop of each route variant
+ let sid=N;
+ M.rail.forEach((r,ri)=>{const fam=M.railFamilies[r.family];
+  r.stops.forEach((s,i)=>{s.id=sid++;s.fam=fam;stops.push(s);
+   tArcs.push([s.node,s.id,s.id,1],[s.id,s.node,s.id,2]);
+   if(i>0){const p=r.stops[i-1];segs.push({a:p,b:s,col:r.colour,fam});tArcs.push([p.id,s.id,segs.length-1,3])}
+   if(s.name)stationNames.push(s)})});
+ drive=csr(N,dArcs);transit=csr(sid,tArcs);
+ for(const rh of [0,1]){
+  const dw=new Float32Array(drive.to.length);
+  for(let k=0;k<dw.length;k++){const e=drive.ref[k],c=cls[eCls[e]];dw[k]=eLen[e]/(SPEED[c][rh]*1000/60)+(c.startsWith('motorway')?0:(rh?.25:.08))}
+  drive.w[rh]=dw;
+  const tw=new Float32Array(transit.to.length);
+  for(let k=0;k<tw.length;k++){const kd=transit.kind[k],r=transit.ref[k];
+   if(kd===0)tw[k]=eLen[r]/WALK;
+   else if(kd===1){const s=stops[r-N];tw[k]=s.snap/WALK+ACCESS+(rh?s.fam.wait_rush:s.fam.wait_off)}
+   else if(kd===2){const s=stops[r-N];tw[k]=s.snap/WALK+EGRESS}
+   else{const g=segs[r],d=Math.hypot(g.a.x-g.b.x,g.a.y-g.b.y);tw[k]=d/(g.fam.speed*1000/60)+g.fam.dwell}}
+  transit.w[rh]=tw;
+ }
+}
+
+function dijkstra(G,src,t0,w){
+ const n=G.n,dist=new Float64Array(n).fill(Infinity),pred=new Int32Array(n).fill(-1);
+ let cap=1<<16,hk=new Float64Array(cap),hv=new Int32Array(cap),hs=0;
+ const push=(k,v)=>{if(hs===cap){cap*=2;const a=new Float64Array(cap);a.set(hk);hk=a;const b=new Int32Array(cap);b.set(hv);hv=b}
+  let i=hs++;while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hv[i]=hv[p];i=p}hk[i]=k;hv[i]=v};
+ dist[src]=t0;push(t0,src);
+ const {off,to}=G;
+ while(hs){const d=hk[0],u=hv[0];hs--;
+  if(hs){const k=hk[hs],v=hv[hs];let i=0;for(;;){let c=2*i+1;if(c>=hs)break;if(c+1<hs&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=k;hv[i]=v}
+  if(d>dist[u])continue;
+  for(let a=off[u],b=off[u+1];a<b;a++){const v=to[a],nd=d+w[a];if(nd<dist[v]){dist[v]=nd;pred[v]=a;push(nd,v)}}}
+ return {dist,pred};
+}
+
+function routeFor(f){
+ const rh=rush?1:0;
+ if(!f.cache||f.cache.rh!==rh){
+  f.cache={rh,d:dijkstra(drive,f.node,DRIVE_START,drive.w[rh]),t:dijkstra(transit,f.node,f.snap/WALK,transit.w[rh])};
+ }
+ return f.cache;
+}
+
+function nearestNode(x,y,needWalk){let best=-1,bd=Infinity;for(let i=0;i<N;i++){if(needWalk&&!validNode[i])continue;const dx=nodeXY[2*i]-x,dy=nodeXY[2*i+1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}return [best,Math.sqrt(bd)]}
+function nearStation(x,y){let best=null,bd=Infinity;for(const s of stationNames){const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=s}}
+ if(!best||bd>2500)return 'no station within 2.5 km';return bd<250?`at ${best.name} station`:`${(bd/1000).toFixed(1)} km from ${best.name}`}
+const fmt=m=>m<60?`${Math.round(m)} min`:`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function compute(){
+ result=null;order=null;
+ if(friends.length<1){renderPanel();redrawFlood(0);drawOverlay();return}
+ const best=new Float32Array(N).fill(Infinity),own=new Int8Array(N).fill(-1);
+ const per=friends.map(f=>{const c=routeFor(f),T=new Float32Array(N),mode=new Uint8Array(N);
+  for(let i=0;i<N;i++){const a=c.d.dist[i],b=c.t.dist[i];if(a<=b){T[i]=a}else{T[i]=b;mode[i]=1}}return {T,mode,c}});
+ per.forEach((p,fi)=>{for(let i=0;i<N;i++)if(p.T[i]<best[i]){best[i]=p.T[i];own[i]=fi}});
+ // edges ordered by first arrival
+ edgeT=new Float32Array(E);edgeOwn=new Int8Array(E);
+ for(let e=0;e<E;e++){const u=eU[e],v=eV[e];if(best[u]<=best[v]){edgeT[e]=best[u];edgeOwn[e]=own[u]}else{edgeT[e]=best[v];edgeOwn[e]=own[v]}}
+ order=new Uint32Array(E);for(let e=0;e<E;e++)order[e]=e;order.sort((a,b)=>edgeT[a]-edgeT[b]);
+ let reached=0;while(reached<E&&isFinite(edgeT[order[reached]]))reached++;
+ Tend=reached?edgeT[order[Math.floor(reached*.995)-1>=0?Math.floor(reached*.995)-1:0]]:1;
+ if(friends.length>=2){
+  let ia=-1,va=Infinity,ib=-1,vb=Infinity;
+  for(let i=0;i<N;i++){if(!validNode[i])continue;let mx=0,sm=0;for(const p of per){const t=p.T[i];if(t>mx)mx=t;sm+=t}
+   if(mx<va){va=mx;ia=i}if(sm<vb){vb=sm;ib=i}}
+  const trips=i=>per.map((p,fi)=>({f:friends[fi],t:p.T[i],mode:p.mode[i],path:pathTo(p,i)}));
+  result={a:{node:ia,max:va,sum:per.reduce((s,p)=>s+p.T[ia],0),trips:trips(ia)},b:{node:ib,max:Math.max(...per.map(p=>p.T[ib])),sum:vb,trips:trips(ib)}};
+ }
+ $('roadCount').textContent=`· ${reached.toLocaleString('en-US')} roads`;
+ renderPanel();startAnim();
+}
+
+function pathTo(p,i){ // returns list of polylines [{pts,kind}]
+ const useT=p.mode[i]===1,G=useT?transit:drive,pred=useT?p.c.t.pred:p.c.d.pred,out=[];let v=i,guard=0,usedRail=false;
+ while(pred[v]>=0&&guard++<200000){const a=pred[v],k=G.kind[a],r=G.ref[a];
+  if(k===0){const pts=[];for(let j=gOff[r];j<gOff[r+1];j++)pts.push([gXY[2*j],gXY[2*j+1]]);out.push({pts,kind:useT?'walk':'car'})}
+  else if(k===3){const g=segs[r];out.push({pts:[[g.a.x,g.a.y],[g.b.x,g.b.y]],kind:'rail',col:g.col});usedRail=true}
+  v=G.from[a]}
+ out.usedRail=usedRail;return out;
+}
+
+/* ---------- view ---------- */
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=map.clientWidth;H=map.clientHeight;
+ for(const c of [base,flood,glow,over]){c.width=W*DPR;c.height=H*DPR}}
+function fitView(){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const r of M.boundary)for(const [x,y] of r){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const pad=W<500?16:40,top=W<500?90:80;view.s=Math.min((W-2*pad)/(x1-x0),(H-top-pad)/(y1-y0));view.ox=W/2-(x0+x1)/2*view.s;view.oy=top+(H-top-pad)/2+(y0+y1)/2*view.s}
+const sx=x=>x*view.s+view.ox, sy=y=>view.oy-y*view.s;
+function setCssTransform(){const k=view.s/drawn.s,tx=view.ox-drawn.ox*k,ty=view.oy-drawn.oy*k,t=`translate(${tx}px,${ty}px) scale(${k})`;for(const c of [base,flood,glow])c.style.transform=t}
+let redrawTimer=0,userMoved=false;
+function scheduleRedraw(){userMoved=true;setCssTransform();drawOverlay();clearTimeout(redrawTimer);redrawTimer=setTimeout(redrawAll,160)}
+function redrawAll(){drawn={...view};for(const c of [base,flood,glow])c.style.transform='';drawBase();redrawFlood(animating?animIdx:(order?order.length:0));drawOverlay()}
+
+function ring(ctx,r){ctx.moveTo(sx(r[0][0]),sy(r[0][1]));for(let i=1;i<r.length;i++)ctx.lineTo(sx(r[i][0]),sy(r[i][1]));ctx.closePath()}
+function edgePath(ctx,e){const a=gOff[e],b=gOff[e+1];ctx.moveTo(gXY[2*a]*view.s+view.ox,view.oy-gXY[2*a+1]*view.s);for(let j=a+1;j<b;j++)ctx.lineTo(gXY[2*j]*view.s+view.ox,view.oy-gXY[2*j+1]*view.s)}
+function lw(c){return WIDTH[c]*Math.max(.7,Math.min(2.4,Math.pow(view.s*60,.35)))}
+
+function drawBase(){const c=ctxB;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,W,H);
+ c.beginPath();for(const r of M.boundary)ring(c,r);c.fillStyle='#090d1c';c.fill('evenodd');
+ c.beginPath();for(const r of M.water)ring(c,r);c.fillStyle='#10306b';c.fill('evenodd');
+ c.lineCap='round';c.lineJoin='round';
+ // faint roads grouped by class
+ for(let ci=0;ci<cls.length;ci++){c.beginPath();for(let e=0;e<E;e++)if(eCls[e]===ci)edgePath(c,e);c.strokeStyle='#1b2140';c.lineWidth=lw(cls[ci]);c.stroke()}
+ c.beginPath();for(const r of M.boundary)ring(c,r);c.strokeStyle=getVar('--brass');c.lineWidth=2.5;c.stroke();
+}
+function getVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+
+function drawEdges(from,to){if(!order)return;const c=ctxF;c.setTransform(DPR,0,0,DPR,0,0);c.lineCap='round';c.lineJoin='round';
+ const groups=new Map();for(let k=from;k<to;k++){const e=order[k];if(!isFinite(edgeT[e]))break;const key=edgeOwn[e]*16+eCls[e];let g=groups.get(key);if(!g)groups.set(key,g=[]);g.push(e)}
+ for(const [key,list] of groups){const fi=key>>4,ci=key&15;c.beginPath();for(const e of list)edgePath(c,e);c.strokeStyle=COLORS[fi];c.globalAlpha=.9;c.lineWidth=lw(cls[ci]);c.stroke()}
+ c.globalAlpha=1;
+}
+function syncGlow(){ctxG.setTransform(1,0,0,1,0,0);ctxG.clearRect(0,0,glow.width,glow.height);ctxG.drawImage(flood,0,0)}
+function drawRail(c){c.lineCap='round';
+ for(const g of segs){c.beginPath();c.moveTo(sx(g.a.x),sy(g.a.y));c.lineTo(sx(g.b.x),sy(g.b.y));c.strokeStyle='#05070fcc';c.lineWidth=4.5;c.stroke();c.strokeStyle=g.col||'#fff';c.lineWidth=2.2;c.stroke()}
+ if(view.s>0.02){c.fillStyle='#fff';for(const s of stops){c.beginPath();c.arc(sx(s.x),sy(s.y),2.2,0,7);c.fill()}}
+}
+function redrawFlood(upto){ctxF.setTransform(1,0,0,1,0,0);ctxF.clearRect(0,0,flood.width,flood.height);drawEdges(0,upto);syncGlow()}
+
+/* ---------- animation ---------- */
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startAnim(){animIdx=0;redrawFlood(0);animStart=performance.now();animating=true;if(reduced){Tnow=Infinity;stepAnim(performance.now());return}requestAnimationFrame(stepAnim)}
+function stepAnim(now){if(!animating||!order)return;
+ const dur=9000,p=Math.min(1,(now-animStart)/dur);Tnow=p>=1?Infinity:Tend*p;
+ let k=animIdx;while(k<order.length&&edgeT[order[k]]<=Tnow)k++;
+ drawEdges(animIdx,k);animIdx=k;syncGlow();
+ $('clock').innerHTML=isFinite(Tnow)?`${Math.round(Tnow)} min<small>since everyone left</small>`:'';
+ drawOverlay();
+ if(p<1)requestAnimationFrame(stepAnim);else{animating=false;drawOverlay()}}
+
+/* ---------- overlay ---------- */
+function drawOverlay(){const c=ctxO;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,W,H);
+ if(M)drawRail(c);
+ const done=!animating;
+ if(result){
+  const sel=[];if(!animating||Tnow>=result.a.max)sel.push(['a',result.a,'#ffffff']);if(done&&result.b.node!==result.a.node)sel.push(['b',result.b,'#ffd23d']);
+  if(done)for(const tr of result.a.trips)for(const seg of tr.path){c.beginPath();seg.pts.forEach(([x,y],i)=>i?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y)));
+   c.setLineDash(seg.kind==='walk'?[2,4]:[]);c.strokeStyle=seg.kind==='rail'?(seg.col||'#fff'):'#ffffff';c.lineWidth=seg.kind==='rail'?4:2.4;c.globalAlpha=.95;c.stroke()}
+  c.setLineDash([]);c.globalAlpha=1;
+  for(const [k,r,col] of sel){const x=sx(nodeXY[2*r.node]),y=sy(nodeXY[2*r.node+1]),t=performance.now()/600;
+   c.beginPath();c.arc(x,y,14+(reduced?0:3*Math.sin(t)),0,7);c.fillStyle=col+'33';c.fill();
+   c.beginPath();c.arc(x,y,9,0,7);c.fillStyle=col;c.fill();c.fillStyle='#05070f';c.font='700 11px "Space Grotesk",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(k.toUpperCase(),x,y+.5)}
+  if(done&&!reduced)requestAnimationFrame(()=>{if(!animating&&result)drawOverlay()});
+ }
+ friends.forEach((f,i)=>{const x=sx(f.x),y=sy(f.y),col=COLORS[f.ci];
+  c.beginPath();c.arc(x,y,13,0,7);c.fillStyle='#05070f';c.fill();c.lineWidth=3;c.strokeStyle=col;c.stroke();
+  c.beginPath();c.arc(x,y-2.5,3.6,0,7);c.fillStyle=col;c.fill();c.beginPath();c.arc(x,y+7,6,Math.PI,0);c.fill();
+  c.font='600 13px Inter,sans-serif';const label=f.name||'Friend',tw=c.measureText(label).width+16;
+  let lx=Math.min(Math.max(x-tw/2,4),W-tw-4),ly=y-38;c.fillStyle='#05070fdd';c.strokeStyle=col;c.lineWidth=1.5;
+  c.beginPath();c.roundRect(lx,ly,tw,22,6);c.fill();c.stroke();c.fillStyle=col;c.textAlign='left';c.textBaseline='middle';c.fillText(label,lx+8,ly+11.5)});
+}
+
+/* ---------- panel ---------- */
+function renderPanel(){
+ $('empty').hidden=friends.length>0;
+ $('friends').innerHTML=friends.map((f,i)=>`<li class="friend"><span class="dot" style="color:${COLORS[f.ci]}"></span><div><input id="name-${f.id}" value="${esc(f.name)}" aria-label="Friend name" maxlength="20"><small>${esc(f.where)}</small></div><button class="x" type="button" data-del="${f.id}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join('');
+ if(friends.length===1)$('hint').textContent='Add at least one more friend.';
+ else if(friends.length>1)$('hint').textContent=`${friends.length} friends${rush?' · rush hour':' · off-peak'} · drag markers to move them`;
+ $('results').hidden=!result;
+ if(!result)return;
+ const card=(k,r,title,col,lead)=>`<div class="meet ${k}"><h3><span class="pin" style="background:${col}">${k.toUpperCase()}</span>${title}</h3>
+  <div class="big">${lead}</div><div class="where">${esc(nearStation(nodeXY[2*r.node],nodeXY[2*r.node+1]))}</div>
+  <div class="trips">${r.trips.map(t=>`<span class="dot" style="color:${COLORS[t.f.ci]};width:10px;height:10px"></span><span>${esc(t.f.name)}</span><span class="m">${t.mode?(t.path.usedRail?'walk + rail':'walk'):'car'}</span><span class="t">${fmt(t.t)}</span>`).join('')}</div></div>`;
+ $('meets').innerHTML=card('a',result.a,'Fairest',`#fff`,`${fmt(result.a.max)} <small>longest trip · ${fmt(result.a.sum)} total</small>`)+
+  (result.b.node===result.a.node?`<p class="note">The least-total point is the same place.</p>`:card('b',result.b,'Least total travel','#ffd23d',`${fmt(result.b.sum)} <small>total · longest ${fmt(result.b.max)}</small>`));
+}
+
+let nextId=1;
+function addFriend(x,y,name){
+ if(friends.length>=6){toast('Six friends is the maximum.');return}
+ const [node,d]=nearestNode(x,y,true);if(node<0||d>600){toast('Pick a spot on a road inside Bangkok.');return}
+ const used=new Set(friends.map(f=>f.ci));const ci=[0,1,2,3,4,5].find(i=>!used.has(i));
+ const f={id:nextId++,ci,name:name||`Friend ${friends.length+1}`,x:nodeXY[2*node],y:nodeXY[2*node+1],node,snap:d};f.where=nearStation(f.x,f.y);
+ friends.push(f);busy(compute);
+}
+function moveFriend(f,x,y){const [node,d]=nearestNode(x,y,true);if(node<0||d>600){toast('Pick a spot on a road inside Bangkok.');drawOverlay();return}
+ Object.assign(f,{node,snap:d,x:nodeXY[2*node],y:nodeXY[2*node+1],cache:null});f.where=nearStation(f.x,f.y);busy(compute)}
+function busy(fn){$('clock').innerHTML='<small>Working out travel times…</small>';setTimeout(fn,20)}
+
+$('friends').addEventListener('click',e=>{const id=+e.target.dataset.del;if(!id)return;friends=friends.filter(f=>f.id!==id);busy(compute)});
+$('friends').addEventListener('input',e=>{const f=friends.find(f=>'name-'+f.id===e.target.id);if(f){f.name=e.target.value;drawOverlay();if(result)for(const el of document.querySelectorAll('.trips span:nth-child(4n+2)'))void el}});
+$('friends').addEventListener('change',()=>renderPanel());
+$('off').onclick=()=>setRush(false);$('rush').onclick=()=>setRush(true);
+function setRush(v){if(rush===v)return;rush=v;$('off').setAttribute('aria-pressed',!v);$('rush').setAttribute('aria-pressed',v);if(friends.length)busy(compute);else renderPanel()}
+$('replay').onclick=()=>{if(order)startAnim()};
+$('clear').onclick=()=>{friends=[];result=null;order=null;$('roadCount').textContent='';$('clock').innerHTML='';renderPanel();redrawFlood(0);drawOverlay()};
+$('example').onclick=()=>{friends=[];const o=M.origin;
+ for(const [n,lat,lon] of EXAMPLE){const x=(lon-o.lon)*o.mPerDegLon,y=(lat-o.lat)*o.mPerDegLat;const [node,d]=nearestNode(x,y,true);const used=new Set(friends.map(f=>f.ci));
+  const f={id:nextId++,ci:[0,1,2,3,4,5].find(i=>!used.has(i)),name:n,x:nodeXY[2*node],y:nodeXY[2*node+1],node,snap:d};f.where=nearStation(f.x,f.y);friends.push(f)}
+ busy(compute)};
+
+/* ---------- pointer: pan, pinch, click, drag ---------- */
+const pts=new Map();let gesture=null;
+const local=e=>{const r=map.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const world=(x,y)=>[(x-view.ox)/view.s,(view.oy-y)/view.s];
+map.addEventListener('pointerdown',e=>{if(!M||e.target.closest('.loading'))return;map.setPointerCapture(e.pointerId);const p=local(e);pts.set(e.pointerId,p);
+ if(pts.size===1){const hit=friends.find(f=>Math.hypot(sx(f.x)-p[0],sy(f.y)-p[1])<18);gesture={start:p,last:p,moved:false,drag:hit||null}}
+ else gesture={pinch:true,d0:dist2(),s0:view.s,ox0:view.ox,oy0:view.oy,c0:mid()}});
+function dist2(){const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function mid(){const [a,b]=[...pts.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
+map.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!gesture)return;const p=local(e);pts.set(e.pointerId,p);
+ if(gesture.pinch&&pts.size===2){const k=dist2()/gesture.d0,c=mid(),[wx,wy]=[(gesture.c0[0]-gesture.ox0)/gesture.s0,(gesture.oy0-gesture.c0[1])/gesture.s0];
+  view.s=gesture.s0*k;view.ox=c[0]-wx*view.s;view.oy=c[1]+wy*view.s;scheduleRedraw();return}
+ if(Math.hypot(p[0]-gesture.start[0],p[1]-gesture.start[1])>6)gesture.moved=true;
+ if(gesture.drag){if(gesture.moved){const [x,y]=world(...p);gesture.drag.x=x;gesture.drag.y=y;drawOverlay()}}
+ else if(gesture.moved){view.ox+=p[0]-gesture.last[0];view.oy+=p[1]-gesture.last[1];scheduleRedraw()}
+ gesture.last=p});
+function endPtr(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);const g=gesture;if(pts.size)return;gesture=null;if(!g||g.pinch)return;
+ const [x,y]=world(...local(e));
+ if(g.drag){if(g.moved)moveFriend(g.drag,x,y)}else if(!g.moved)addFriend(x,y)}
+map.addEventListener('pointerup',endPtr);map.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);gesture=null});
+map.addEventListener('wheel',e=>{if(!M)return;e.preventDefault();const [x,y]=local(e),k=Math.exp(-e.deltaY*.0015),wx=(x-view.ox)/view.s,wy=(view.oy-y)/view.s;
+ view.s*=k;view.ox=x-wx*view.s;view.oy=y+wy*view.s;scheduleRedraw()},{passive:false});
+const ro=new ResizeObserver(()=>{if(!M)return;const keep={...view};resize();if(userMoved)Object.assign(view,keep);else fitView();redrawAll()});ro.observe(map);
+
+// test hook: add a friend by latitude/longitude
+window.meetupAdd=(lat,lon,name)=>{const o=M.origin;addFriend((lon-o.lon)*o.mPerDegLon,(lat-o.lat)*o.mPerDegLat,name)};
+load().catch(err=>{$('progText').textContent='Could not load the map data: '+err.message});
+renderPanel();
+}
+</script>
+</body>
+</html>
