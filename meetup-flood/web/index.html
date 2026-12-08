@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bangkok Meetup Flood</title>
-<meta name="claude:search" content="An interactive night map of Bangkok where you search for places or tap the map to pin two to six friends, choose how each can travel (own car, taxi, motorbike taxi, BTS/MRT/rail, walking), and watch coloured floods spread from each of them along real roads and rail lines. It marks the fairest meeting point and the one with the least total travel, with each friend's route and time. Similar to a Voronoi or isochrone map, or a 'where should we meet' planner.">
+<meta name="claude:search" content="An interactive night map of Bangkok where you search for places or tap the map to pin two to six friends, choose how each can travel (own car, taxi, motorbike taxi, BTS/MRT/rail, walking), and watch coloured floods spread from each of them along real roads and rail lines. It lights up the band where the waves meet within a chosen number of minutes of the best spot, and suggests the fairest, the most balanced and other good spots near stations and landmarks, with each friend's route and time. Similar to a Voronoi or isochrone map, or a 'where should we meet' planner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -88,6 +88,14 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
 .trips{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 10px;font-size:14px;align-items:baseline}
 .trips .t{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .trips .m{grid-column:2/4;color:var(--mute);font-size:13px;margin-bottom:6px}
+.rng{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.rng input{width:100%;height:32px;accent-color:#ff3d9a}
+.spots{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.spots button{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;font-weight:500;padding:6px 10px;min-height:44px}
+.spots button[aria-pressed=true]{border-color:#8fa3ff;background:#1f2a5a}
+.spots b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spots small{color:var(--mute);font-size:13px}
+.spots .t{font:700 15px "Space Grotesk",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;gap:6px;align-items:center}
 .legend i{width:10px;height:10px;border-radius:50%}
@@ -144,8 +152,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
    </div>
   </section>
   <section id="results" hidden>
-   <h2>Meeting points</h2>
-   <div style="display:flex;flex-direction:column;gap:10px" id="meets"></div>
+   <h2>Meeting spots</h2>
+   <label class="rng" for="range"><span>Allow up to <b id="rangeVal">+10 min</b> slower than the best spot</span>
+    <input type="range" id="range" min="0" max="30" step="1" value="10"></label>
+   <p class="note" id="zoneNote"></p>
+   <div id="spotCard"></div>
+   <ul class="spots" id="spotList"></ul>
   </section>
   <div class="row">
    <button id="replay" type="button">Replay flood</button>
@@ -163,7 +175,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
     <li>Taxi / Grab: 5 min wait (8 in rush hour). Motorbike taxi: 3 min wait (4 in rush hour), no expressways, slows down much less in traffic.</li>
     <li>Car speeds off-peak: expressway 80, main roads 40, small roads 20 km/h. Rush hour: about 45, 17 and 12 km/h. Motorbike taxi: 35 / 30 / 22 km/h off-peak, 26 / 22 / 18 in rush hour.</li>
     <li>Rail: walk at 4.8 km/h, 2 min to the platform, half a headway of waiting (2 to 8 min), trains at 32 to 50 km/h with short stops, 1.5 min to exit. Changing lines means exiting and walking.</li>
-    <li>The fairest point keeps the longest trip as short as possible. The least-total point keeps the sum of all trips smallest.</li>
+    <li>A, the fairest spot, keeps the longest trip as short as possible. The range slider adds every spot where the longest trip is at most that many minutes longer; those roads light up as the band where the waves meet.</li>
+    <li>B, the most balanced spot, is the one in that range where the fastest and slowest friend are closest in time. Numbered pins are other good spots near stations and landmarks, spread across the band.</li>
     <li>Estimates only, not live traffic or timetables. Map data from OpenStreetMap.</li>
    </ul>
   </details>
@@ -186,6 +199,8 @@ const $=id=>document.getElementById(id);
 let M,N,E,nodeXY,eU,eV,eLen,eCls,eOne,gOff,gXY,cls,validNode;
 let G={},stops=[],segs=[],places=[];
 let friends=[],rush=false,result=null,adding=false,searchPin=null;
+let range=10,spots=[],selSpot=0,maxT=null,minT=null,bestMax=Infinity,bestNode=-1,zoneCount=0,grid=null;
+const CELL=400,SPOT_COL={A:'#ffffff',B:'#ffd23d'},OTHER_COL='#7ff3ff';
 let view={s:1,ox:0,oy:0},drawn={s:1,ox:0,oy:0};
 let order=null,edgeT=null,edgeOwn=null,animStart=0,animIdx=0,Tend=1,Tnow=0,animating=false;
 const map=$('map'),base=$('base'),flood=$('flood'),glow=$('glow'),over=$('over');
@@ -258,7 +273,8 @@ function buildPlaces(){
  const seen=new Set();
  for(const s of stops){const k=s.name+'|st';if(!s.name||seen.has(k))continue;seen.add(k);places.push({x:s.x,y:s.y,cat:'station',name:s.name,th:s.th||'',sub:s.line,prio:9})}
  for(const [x,y,ci,name,th,prio] of M.landmarks){const cat=M.landmarkCats[ci];places.push({x,y,cat,name,th,sub:CAT_NAME[cat],prio})}
- for(const p of places)p.key=(p.name+' '+p.th).toLowerCase().replace(/\s+/g,'');
+ buildGrid();
+ for(const p of places){p.key=(p.name+' '+p.th).toLowerCase().replace(/\s+/g,'');const [n,d]=nearestNode(p.x,p.y);p.node=n;p.nd=d}
 }
 
 function dijkstra(g,sources,w){
@@ -328,7 +344,7 @@ function routeOf(f,n){ // list of segments from n back to the start, plus a read
 
 /* ---------- compute ---------- */
 function compute(){
- result=null;order=null;
+ result=null;order=null;spots=[];maxT=null;
  if(!friends.length){$('roadCount').textContent='';renderPanel();redrawFlood(0);drawOverlay();return}
  const best=new Float32Array(N).fill(Infinity),own=new Int8Array(N).fill(-1);
  const per=friends.map(travel);
@@ -339,16 +355,49 @@ function compute(){
  let reached=0;while(reached<E&&isFinite(edgeT[order[reached]]))reached++;
  Tend=reached?edgeT[order[Math.max(0,Math.floor(reached*.995)-1)]]:1;
  if(friends.length>=2){
-  let ia=-1,va=Infinity,ib=-1,vb=Infinity;
-  for(let i=0;i<N;i++){if(!validNode[i])continue;let mx=0,sm=0;for(const p of per){const t=p.T[i];if(t>mx)mx=t;sm+=t}
-   if(mx<va){va=mx;ia=i}if(sm<vb){vb=sm;ib=i}}
-  if(ia>=0){
-   const trips=i=>friends.map((f,fi)=>({f,t:per[fi].T[i],...routeOf(f,i)}));
-   result={a:{node:ia,max:va,sum:per.reduce((s,p)=>s+p.T[ia],0),trips:trips(ia)},b:{node:ib,max:Math.max(...per.map(p=>p.T[ib])),sum:vb,trips:trips(ib)}};
-  }
+  maxT=new Float32Array(N);minT=new Float32Array(N).fill(Infinity);bestMax=Infinity;bestNode=-1;
+  for(const p of per){const T=p.T;for(let i=0;i<N;i++){const t=T[i];if(t>maxT[i])maxT[i]=t;if(t<minT[i])minT[i]=t}}
+  for(let i=0;i<N;i++)if(validNode[i]&&maxT[i]<bestMax){bestMax=maxT[i];bestNode=i}
+  if(bestNode>=0){result=true;selSpot=0;computeSpots()}
  }
  $('roadCount').textContent=`· ${reached.toLocaleString('en-US')} roads`;
  renderPanel();startAnim();
+}
+
+/* ---------- meeting spots ---------- */
+function buildGrid(){grid=new Map();for(let i=0;i<N;i++){if(!validNode[i])continue;const k=Math.floor(nodeXY[2*i]/CELL)*100000+Math.floor(nodeXY[2*i+1]/CELL);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(i)}}
+function nearestNode(x,y){const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);let best=-1,bd=Infinity;
+ for(let r=0;r<=3;r++){for(let i=cx-r;i<=cx+r;i++)for(let j=cy-r;j<=cy+r;j++){if(Math.max(Math.abs(i-cx),Math.abs(j-cy))!==r)continue;const a=grid.get(i*100000+j);if(!a)continue;
+   for(const n of a){const dx=nodeXY[2*n]-x,dy=nodeXY[2*n+1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=n}}}
+  if(best>=0&&Math.sqrt(bd)<=r*CELL)break}
+ return [best,Math.sqrt(bd)]}
+const nx=n=>nodeXY[2*n],ny=n=>nodeXY[2*n+1];
+function computeSpots(){spots=[];zoneCount=0;if(!maxT||bestNode<0)return;
+ const lim=bestMax+range;
+ let ib=bestNode,bs=maxT[bestNode]-minT[bestNode];
+ for(let i=0;i<N;i++){if(!validNode[i])continue;const m=maxT[i];if(m>lim)continue;const sp=m-minT[i];if(sp<bs-1e-6||(Math.abs(sp-bs)<1e-6&&m<maxT[ib])){bs=sp;ib=i}}
+ for(let e=0;e<E;e++)if(Math.max(maxT[eU[e]],maxT[eV[e]])<=lim)zoneCount++;
+ const mk=(k,node,name)=>({k,node,name:name||nearest(nx(node),ny(node)),max:maxT[node],gap:maxT[node]-minT[node]});
+ spots.push(mk('A',bestNode));
+ const far=(n,sep)=>spots.every(s=>Math.hypot(nx(s.node)-nx(n),ny(s.node)-ny(n))>=sep);
+ if(far(ib,300))spots.push(mk('B',ib));
+ const cand=places.filter(p=>p.cat!=='place'&&p.node>=0&&p.nd<400&&validNode[p.node]&&maxT[p.node]<=lim).sort((a,b)=>maxT[a.node]-maxT[b.node]||b.prio-a.prio);
+ let num=1;
+ const sep=900+range*60;
+ for(const p of cand){if(spots.length>=8)break;if(!far(p.node,sep))continue;spots.push(mk(String(num++),p.node,p.cat==='station'?p.name+' station':p.name))}
+ if(spots.length<5){const zn=[];for(let i=0;i<N;i++)if(validNode[i]&&maxT[i]<=lim)zn.push(i);zn.sort((a,b)=>maxT[a]-maxT[b]);
+  for(const n of zn){if(spots.length>=6)break;if(far(n,sep))spots.push(mk(String(num++),n))}}
+ if(selSpot>=spots.length)selSpot=0;
+}
+function spotTrips(sp){return friends.map(f=>({f,t:f.cache.T[sp.node],...routeOf(f,sp.node)}))}
+function drawZone(){if(!spots.length||animating)return;const c=ctxF,lim=bestMax+range;
+ c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,0,flood.width,flood.height);c.globalCompositeOperation='source-over';
+ c.setTransform(DPR,0,0,DPR,0,0);c.lineCap='round';c.lineJoin='round';
+ // brightness by minutes above the best spot, not by share of the range, so a wide range fades out instead of painting the city white
+ const bins=[[],[],[],[],[]],step=[2,4,7,12,Infinity],alpha=[1,.6,.32,.16,.08],wid=[1.2,.8,.4,.2,0];
+ for(let e=0;e<E;e++){const m=Math.max(maxT[eU[e]],maxT[eV[e]]);if(m>lim)continue;const d=m-bestMax;let b=0;while(d>step[b])b++;bins[b].push(e)}
+ for(let b=bins.length-1;b>=0;b--){const list=bins[b];if(!list.length)continue;for(let ci=0;ci<cls.length;ci++){c.beginPath();let any=false;for(const e of list)if(eCls[e]===ci){edgePath(c,e);any=true}
+  if(any){c.strokeStyle=`rgba(255,246,216,${alpha[b]})`;c.lineWidth=lw(cls[ci])+wid[b];c.stroke()}}}
 }
 
 /* ---------- view ---------- */
@@ -361,6 +410,8 @@ function setCssTransform(){const k=view.s/drawn.s,tx=view.ox-drawn.ox*k,ty=view.
 let redrawTimer=0,userMoved=false;
 function scheduleRedraw(){userMoved=true;setCssTransform();drawOverlay();clearTimeout(redrawTimer);redrawTimer=setTimeout(redrawAll,160)}
 function redrawAll(){drawn={...view};for(const c of [base,flood,glow])c.style.transform='';drawBase();redrawFlood(animating?animIdx:(order?order.length:0));drawOverlay()}
+function fitTo(pts){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const pad=50,top=W<500?160:150,bot=90;view.s=Math.min(.12,(W-2*pad)/Math.max(x1-x0,1500),(H-top-bot)/Math.max(y1-y0,1500));view.ox=W/2-(x0+x1)/2*view.s;view.oy=top+(H-top-bot)/2+(y0+y1)/2*view.s;redrawAll()}
 function zoomAt(x,y,k){const [wx,wy]=world(x,y);view.s*=k;view.ox=x-wx*view.s;view.oy=y+wy*view.s;scheduleRedraw()}
 function flyTo(x,y,s){view.s=Math.max(view.s,s);view.ox=W/2-x*view.s;view.oy=H*0.55+y*view.s;scheduleRedraw()}
 
@@ -379,7 +430,7 @@ function drawEdges(from,to){if(!order)return;const c=ctxF;c.setTransform(DPR,0,0
  for(const [key,list] of groups){const fi=key>>4,ci=key&15;c.beginPath();for(const e of list)edgePath(c,e);c.strokeStyle=COLORS[friends[fi]?friends[fi].ci:0];c.globalAlpha=view.s>0.05?.55:.9;c.lineWidth=lw(cls[ci]);c.stroke()}
  c.globalAlpha=1}
 function syncGlow(){ctxG.setTransform(1,0,0,1,0,0);ctxG.clearRect(0,0,glow.width,glow.height);ctxG.drawImage(flood,0,0)}
-function redrawFlood(upto){ctxF.setTransform(1,0,0,1,0,0);ctxF.clearRect(0,0,flood.width,flood.height);drawEdges(0,upto);syncGlow()}
+function redrawFlood(upto){ctxF.setTransform(1,0,0,1,0,0);ctxF.clearRect(0,0,flood.width,flood.height);drawEdges(0,upto);drawZone();syncGlow()}
 
 /* ---------- animation ---------- */
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -390,7 +441,7 @@ function stepAnim(now){if(!animating||!order)return;
  drawEdges(animIdx,k);animIdx=k;syncGlow();
  $('clock').innerHTML=isFinite(Tnow)?`${Math.round(Tnow)} min<small>since everyone left</small>`:'';
  drawOverlay();
- if(p<1)requestAnimationFrame(stepAnim);else{animating=false;drawOverlay()}}
+ if(p<1)requestAnimationFrame(stepAnim);else{animating=false;if(!userMoved&&spots.length)fitTo([...friends.map(f=>[f.x,f.y]),...spots.map(sp=>[nx(sp.node),ny(sp.node)])]);else{redrawFlood(order.length);drawOverlay()}}}
 
 /* ---------- overlay: rail, labels, routes, markers ---------- */
 function drawLabels(c){
@@ -398,7 +449,7 @@ function drawLabels(c){
  const mr=map.getBoundingClientRect();
  for(const el of [document.querySelector('.hud h1'),$('searchBox'),$('hint'),document.querySelector('.tools'),$('clock')]){const r=el.getBoundingClientRect();if(r.width)boxes.push([r.left-mr.left-6,r.top-mr.top-4,r.width+12,r.height+8])}
  for(const f of friends)boxes.push([sx(f.x)-60,sy(f.y)-40,120,56]);
- if(result)for(const r of [result.a,result.b]){const x=sx(nodeXY[2*r.node]),y=sy(nodeXY[2*r.node+1]);boxes.push([x-14,y-14,28,28])}
+ for(const sp of spots){const x=sx(nx(sp.node)),y=sy(ny(sp.node));boxes.push([x-14,y-14,28,28])}
  const s=view.s,sel=[];
  for(const p of places){if(p.cat==='place')continue;
   const need=p.cat==='station'?.03:p.prio>=7?.045:p.prio>=5?.09:.18;if(s<need)continue;
@@ -418,15 +469,17 @@ function drawOverlay(){const c=ctxO;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(
  c.lineCap='round';
  for(const g of segs){c.beginPath();c.moveTo(sx(g.a.x),sy(g.a.y));c.lineTo(sx(g.b.x),sy(g.b.y));c.strokeStyle='#05070fcc';c.lineWidth=4.5;c.stroke();c.strokeStyle=g.col||'#fff';c.lineWidth=2.2;c.stroke()}
  const done=!animating;
- if(result&&done)for(const tr of result.a.trips)for(const sg of tr.segs){c.beginPath();sg.pts.forEach(([x,y],i)=>i?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y)));
+ const cur=spots[selSpot];
+ if(cur&&done)for(const tr of spotTrips(cur))for(const sg of tr.segs){c.beginPath();sg.pts.forEach(([x,y],i)=>i?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y)));
   c.setLineDash(sg.kind==='walk'?[2,4]:sg.kind==='moto'?[7,4]:[]);c.strokeStyle=sg.kind==='rail'?(sg.col||'#fff'):'#ffffff';c.lineWidth=sg.kind==='rail'?4.5:2.4;c.stroke()}
  c.setLineDash([]);
  drawLabels(c);
- if(result){const sel=[];if(done||Tnow>=result.a.max)sel.push(['a',result.a,'#ffffff']);if(done&&result.b.node!==result.a.node)sel.push(['b',result.b,'#ffd23d']);
-  for(const [k,r,col] of sel){const x=sx(nodeXY[2*r.node]),y=sy(nodeXY[2*r.node+1]),t=performance.now()/600;
-   c.beginPath();c.arc(x,y,14+(reduced?0:3*Math.sin(t)),0,7);c.fillStyle=col+'33';c.fill();
-   c.beginPath();c.arc(x,y,9,0,7);c.fillStyle=col;c.fill();c.fillStyle='#05070f';c.font='700 11px "Space Grotesk",sans-serif';c.textAlign='center';c.fillText(k.toUpperCase(),x,y+.5);c.textAlign='left'}
-  if(done&&!reduced)requestAnimationFrame(()=>{if(!animating&&result)drawOverlay()})}
+ if(spots.length){const t=performance.now()/600;
+  spots.forEach((sp,i)=>{if(!done&&!(sp.k==='A'&&Tnow>=bestMax))return;const x=sx(nx(sp.node)),y=sy(ny(sp.node)),col=SPOT_COL[sp.k]||OTHER_COL,on=i===selSpot;
+   if(on){c.beginPath();c.arc(x,y,15+(reduced?0:3*Math.sin(t)),0,7);c.fillStyle=col+'40';c.fill()}
+   c.beginPath();c.arc(x,y,on?10:8,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle='#05070f';c.stroke();
+   c.fillStyle='#05070f';c.font=`700 ${on?12:11}px "Space Grotesk",sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(sp.k,x,y+.5);c.textAlign='left'});
+  if(done&&!reduced)requestAnimationFrame(()=>{if(!animating&&spots.length)drawOverlay()})}
  if(searchPin){const x=sx(searchPin.x),y=sy(searchPin.y);c.beginPath();c.moveTo(x,y);c.arc(x,y-18,9,Math.PI*.75,Math.PI*.25);c.closePath();c.fillStyle='#ffffff';c.fill();c.beginPath();c.arc(x,y-18,3.5,0,7);c.fillStyle='#05070f';c.fill();placePopup()}
  friends.forEach(f=>{const x=sx(f.x),y=sy(f.y),col=COLORS[f.ci];
   c.beginPath();c.arc(x,y,13,0,7);c.fillStyle='#05070f';c.fill();c.lineWidth=3;c.strokeStyle=col;c.stroke();
@@ -437,7 +490,7 @@ function drawOverlay(){const c=ctxO;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(
 }
 
 /* ---------- panel ---------- */
-function nearest(x,y){let best=null,bd=Infinity;for(const p of places){if(p.cat==='place')continue;const d=Math.hypot(p.x-x,p.y-y)-(p.cat==='station'?150:0);if(d<bd){bd=d;best=p}}
+function nearest(x,y){let best=null,bd=Infinity;for(const p of places){const st=p.cat==='station';if(p.cat==='place'||(!st&&p.prio<5))continue;const d=Math.hypot(p.x-x,p.y-y)-(st?250:p.prio*30);if(d<bd){bd=d;best=p}}
  if(!best)return '';const real=Math.hypot(best.x-x,best.y-y);const nm=best.cat==='station'?best.name+' station':best.name;
  return real<250?`at ${nm}`:`${(real/1000).toFixed(1)} km from ${nm}`}
 function setHint(){const h=$('hint');
@@ -449,18 +502,27 @@ function renderPanel(){
  $('empty').hidden=friends.length>0;setHint();
  $('friends').innerHTML=friends.map(f=>`<li class="friend"><div class="fhead"><span class="dot" style="color:${COLORS[f.ci]}"></span><div><input id="name-${f.id}" value="${esc(f.name)}" aria-label="Friend name" maxlength="20"><small>${esc(f.where)}</small></div><button class="x" type="button" data-del="${f.id}" aria-label="Remove ${esc(f.name)}">×</button></div>
   <div class="chips" role="group" aria-label="How ${esc(f.name)} can travel">${MODES.map(([k,l])=>`<button type="button" class="chip" data-f="${f.id}" data-m="${k}" aria-pressed="${!!f.modes[k]}">${l}</button>`).join('')}</div></li>`).join('');
- $('results').hidden=!result;if(!result)return;
- const card=(k,r,title,col,lead)=>`<div class="meet ${k}"><h3><span class="pin" style="background:${col}">${k.toUpperCase()}</span>${title}</h3>
-  <div class="big">${lead}</div><div class="where">${esc(nearest(nodeXY[2*r.node],nodeXY[2*r.node+1]))}</div>
-  <div class="trips">${r.trips.map(t=>`<span class="dot" style="color:${COLORS[t.f.ci]};width:10px;height:10px"></span><span>${esc(t.f.name)}</span><span class="t">${fmt(t.t)}</span><span class="m">${esc(t.text)}</span>`).join('')}</div></div>`;
- $('meets').innerHTML=card('a',result.a,'Fairest','#fff',`${fmt(result.a.max)} <small>longest trip · ${fmt(result.a.sum)} total</small>`)+
-  (result.b.node===result.a.node?`<p class="note">The least-total point is the same place.</p>`:card('b',result.b,'Least total travel','#ffd23d',`${fmt(result.b.sum)} <small>total · longest ${fmt(result.b.max)}</small>`));
+ $('results').hidden=!spots.length;renderSpots();
 }
-function renderLegend(){$('legend').innerHTML=['station','mall','university','hospital','park','temple','market','attraction'].map(k=>`<span><i style="background:${CAT_COL[k]}"></i>${CAT_NAME[k]}</span>`).join('')+'<span>Routes to A: solid car or taxi, dashed motorbike, dotted walk</span>'}
+const SPOT_TITLE={A:'Fairest spot',B:'Most balanced spot'};
+function renderSpots(){if(!spots.length)return;
+ $('rangeVal').textContent=range?`+${range} min`:'+0 min';
+ $('zoneNote').textContent=range?`${zoneCount.toLocaleString('en-US')} road segments are within ${range} min of the best. They glow where the waves meet; brighter is better.`:'Range is 0, so only the single fairest spot is shown.';
+ const sp=spots[selSpot],col=SPOT_COL[sp.k]||OTHER_COL,trips=spotTrips(sp),sum=trips.reduce((a,t)=>a+t.t,0);
+ $('spotCard').innerHTML=`<div class="meet"><h3><span class="pin" style="background:${col}">${esc(sp.k)}</span>${SPOT_TITLE[sp.k]||'Another good spot'}</h3>
+  <div class="big">${fmt(sp.max)} <small>longest trip${sp.max>bestMax+.5?` · ${fmt(sp.max-bestMax)} more than A`:''}</small></div>
+  <div class="where">${esc(sp.name)} · ${fmt(sp.gap)} between fastest and slowest · ${fmt(sum)} in total</div>
+  <div class="trips">${trips.map(t=>`<span class="dot" style="color:${COLORS[t.f.ci]};width:10px;height:10px"></span><span>${esc(t.f.name)}</span><span class="t">${fmt(t.t)}</span><span class="m">${esc(t.text)}</span>`).join('')}</div></div>`;
+ $('spotList').innerHTML=spots.map((s,i)=>`<li><button type="button" data-spot="${i}" aria-pressed="${i===selSpot}"><span class="pin" style="background:${SPOT_COL[s.k]||OTHER_COL}">${esc(s.k)}</span><span><b>${esc(s.name)}</b><small>${s.k==='A'?'fairest':s.k==='B'?'most balanced':'good option'} · ${fmt(s.gap)} gap</small></span><span class="t">${fmt(s.max)}</span></button></li>`).join('');
+}
+function selectSpot(i){selSpot=i;renderSpots();drawOverlay()}
+$('spotList').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(b)selectSpot(+b.dataset.spot)});
+$('range').addEventListener('input',e=>{range=+e.target.value;$('rangeVal').textContent=`+${range} min`;clearTimeout(rangeTimer);rangeTimer=setTimeout(()=>{computeSpots();renderSpots();redrawFlood(animating?animIdx:order.length);drawOverlay()},60)});
+let rangeTimer=0;
+function renderLegend(){$('legend').innerHTML=['station','mall','university','hospital','park','temple','market','attraction'].map(k=>`<span><i style="background:${CAT_COL[k]}"></i>${CAT_NAME[k]}</span>`).join('')+'<span><i style="background:#fff6d8"></i>In range: where the waves meet</span><span>Routes to the selected spot: solid car or taxi, dashed motorbike, dotted walk</span>'}
 
 /* ---------- friends ---------- */
 let nextId=1;
-function nearestNode(x,y){let best=-1,bd=Infinity;for(let i=0;i<N;i++){if(!validNode[i])continue;const dx=nodeXY[2*i]-x,dy=nodeXY[2*i+1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}return [best,Math.sqrt(bd)]}
 function addFriend(x,y,name,where){
  if(friends.length>=6){toast('Six friends is the maximum.');return false}
  const [node,d]=nearestNode(x,y);if(node<0||d>600){toast('Pick a spot on a road inside Bangkok.');return false}
@@ -531,10 +593,12 @@ map.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!gesture)return
 function endPtr(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);const g=gesture;if(pts.size)return;gesture=null;if(!g||g.pinch)return;
  const [x,y]=world(...local(e));
  if(g.drag){if(g.moved)moveFriend(g.drag,x,y)}
- else if(!g.moved){if(adding)addFriend(x,y);else if(!friends.length)toast('Press + Add friend first, then tap the map.')}}
+ else if(!g.moved){if(adding){addFriend(x,y);return}
+  const [px,py]=local(e),hit=spots.findIndex(sp=>Math.hypot(sx(nx(sp.node))-px,sy(ny(sp.node))-py)<16);
+  if(hit>=0)selectSpot(hit);else if(!friends.length)toast('Press + Add friend first, then tap the map.')}}
 map.addEventListener('pointerup',endPtr);map.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);gesture=null});
 map.addEventListener('wheel',e=>{if(!M)return;e.preventDefault();const [x,y]=local(e);zoomAt(x,y,Math.exp(-e.deltaY*.0015))},{passive:false});
-const ro=new ResizeObserver(()=>{if(!M)return;const keep={...view};resize();if(userMoved)Object.assign(view,keep);else fitView();redrawAll()});ro.observe(map);
+const ro=new ResizeObserver(()=>{if(!M)return;const keep={...view};resize();if(userMoved)Object.assign(view,keep);else if(spots.length&&!animating){fitTo([...friends.map(f=>[f.x,f.y]),...spots.map(sp=>[nx(sp.node),ny(sp.node)])]);return}else fitView();redrawAll()});ro.observe(map);
 
 // test hook: add a friend by latitude/longitude
 window.meetupAdd=(lat,lon,name)=>{const o=M.origin;addFriend((lon-o.lon)*o.mPerDegLon,(lat-o.lat)*o.mPerDegLat,name)};
