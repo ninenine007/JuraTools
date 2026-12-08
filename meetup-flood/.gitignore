@@ -1,2 +1,4 @@
 data/raw/
 __pycache__/
+# the page needs its built network (the repo root ignores data/)
+!web/data/
