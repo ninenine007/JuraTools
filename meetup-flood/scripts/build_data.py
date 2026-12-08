@@ -178,7 +178,8 @@ def build_rail(nodes_xy):
                 nm = nt.get("name:en") or nt.get("name") or ""
                 if stops and math.hypot(stops[-1]["x"] - x, stops[-1]["y"] - y) < 50:
                     continue
-                stops.append({"x": round(x), "y": round(y), "name": nm})
+                stops.append({"x": round(x), "y": round(y), "name": nm,
+                              "th": nt.get("name:th") or nt.get("name") or ""})
         if len(stops) < 2:
             continue
         key = tags.get("ref") or tags.get("colour") or tags.get("name:en") or tags.get("name")
@@ -232,6 +233,39 @@ def build_water(boundary):
             print("water skip", e.get("id"), exc)
     water = unary_union([p.buffer(0) for p in polys]).intersection(boundary.buffer(200))
     return water.simplify(8)
+
+
+# ---------------------------------------------------------------- landmarks
+LANDMARK_CATS = ["mall", "university", "hospital", "park", "temple", "market", "attraction", "place"]
+
+
+def build_landmarks(boundary):
+    path = RAW / "landmarks.json"
+    if not path.exists():
+        return []
+    from shapely import contains_xy
+    area = boundary.buffer(300)
+    keep, seen = [], {}
+    for r in json.loads(path.read_text()):
+        x, y = proj(r["lon"], r["lat"])
+        if not contains_xy(area, x, y):
+            continue
+        cat, a, wiki = r["cat"], r["area"], r["wiki"]
+        if cat in ("park", "temple") and not (wiki or a >= 20_000):
+            continue
+        if cat in ("market", "attraction") and not (wiki or a >= 3_000):
+            continue
+        key = (cat, r["name"])
+        if key in seen and math.hypot(seen[key][0] - x, seen[key][1] - y) < 1500:
+            continue
+        seen[key] = (x, y)
+        prio = (3 if wiki else 0) + min(math.log10(a) if a > 10 else 0, 5) + {"mall": 2, "attraction": 1.5, "university": 1}.get(cat, 0)
+        en = r["name_en"] or (r["name"] if r["name"].isascii() else "")
+        th = r["name_th"] or ("" if r["name"].isascii() else r["name"])
+        keep.append([round(x), round(y), LANDMARK_CATS.index(cat), en or th, th, round(prio, 1)])
+    keep.sort(key=lambda l: -l[5])
+    print(f"landmarks: {len(keep)}")
+    return keep
 
 
 def geom_rings(g):
@@ -290,6 +324,8 @@ def main():
         "classes": CLASSES,
         "railFamilies": RAIL_FAMILIES,
         "rail": rail,
+        "landmarkCats": LANDMARK_CATS,
+        "landmarks": build_landmarks(boundary),
         "boundary": geom_rings(boundary.simplify(15)),
         "water": geom_rings(water),
         "attribution": "© OpenStreetMap contributors (ODbL)",
