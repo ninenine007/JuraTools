@@ -1,8 +1,9 @@
 """Turn the raw Overpass JSON into a compact network the web page can load.
 
 Outputs:
-  web/data/network.bin  - road nodes, edges and edge geometry (binary)
-  web/data/meta.json    - layout of network.bin, rail lines, boundary, river
+  web/data/network.b64.txt - road nodes, edges and edge geometry
+                         (little-endian binary, gzipped, then base64)
+  web/data/meta.json    - layout of the decoded network, rail lines, boundary, river
 
 Coordinates are projected to metres around Bangkok (equirectangular,
 good enough at city scale) and stored as integers.
@@ -278,7 +279,9 @@ def main():
     put("edgeOneway", "B", [e[4] for e in edges])
     put("geomOff", "I", geom_off)
     put("geomXY", "i", [c for p in geom_pts for c in p])
-    (OUT / "network.bin").write_bytes(bytes(buf))
+    # gzip + base64 text, so static hosts that only serve text types can serve it
+    import base64, gzip
+    (OUT / "network.b64.txt").write_bytes(base64.b64encode(gzip.compress(bytes(buf), 9)))
 
     meta = {
         "origin": {"lat": LAT0, "lon": LON0, "mPerDegLat": M_PER_DEG_LAT, "mPerDegLon": M_PER_DEG_LON},
@@ -292,7 +295,7 @@ def main():
         "attribution": "© OpenStreetMap contributors (ODbL)",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
-    print(f"network.bin {len(buf)/1e6:.1f} MB, meta.json {(OUT/'meta.json').stat().st_size/1e3:.0f} kB")
+    print(f"network {len(buf)/1e6:.1f} MB raw, {(OUT/'network.b64.txt').stat().st_size/1e6:.1f} MB as text, meta.json {(OUT/'meta.json').stat().st_size/1e3:.0f} kB")
 
 
 if __name__ == "__main__":

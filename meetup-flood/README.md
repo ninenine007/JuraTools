@@ -33,7 +33,7 @@ python3 scripts/pbf_to_raw.py path/to/thailand-latest.osm.pbf
 # Option 2: straight from the Overpass API
 python3 scripts/fetch_osm.py
 
-python3 scripts/build_data.py   # writes web/data/network.bin and meta.json
+python3 scripts/build_data.py   # writes web/data/network.b64.txt and meta.json
 ```
 
 `data/raw/` (the intermediate JSON) is git-ignored.

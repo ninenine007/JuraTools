@@ -152,7 +152,10 @@ async function fetchProgress(url,label,share,from){
 
 async function load(){
  M=JSON.parse(new TextDecoder().decode(await fetchProgress('data/meta.json','Rail lines and city outline',.1,0)));
- const buf=await fetchProgress('data/network.bin','Road network',.85,.1);
+ const b64=new TextDecoder().decode(await fetchProgress('data/network.b64.txt','Road network',.85,.1));
+ $('progText').textContent='Unpacking roads…';
+ const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const buf=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const T={i:Int32Array,I:Uint32Array,f:Float32Array,B:Uint8Array};
  const v=k=>{const l=M.layout[k];return new T[l.type](buf,l.offset,l.count)};
  nodeXY=v('nodeXY');eU=v('edgeU');eV=v('edgeV');eLen=v('edgeLen');eCls=v('edgeCls');eOne=v('edgeOneway');gOff=v('geomOff');gXY=v('geomXY');
