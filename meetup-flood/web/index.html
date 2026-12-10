@@ -151,6 +151,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
     <button id="rush" type="button" aria-pressed="false">Rush hour</button>
    </div>
   </section>
+  <section>
+   <h2>Walking</h2>
+   <label class="rng" for="walkLim"><span>Walk at most <b id="walkVal">800 m</b> in each part of a trip</span>
+    <input type="range" id="walkLim" min="200" max="2000" step="100" value="800"></label>
+   <p class="note">Counts walking to a station, from a station, between lines and whole walking trips. Farther than this, friends take a motorbike taxi, taxi or train if ticked.</p>
+  </section>
   <section id="results" hidden>
    <h2>Meeting spots</h2>
    <label class="rng" for="range"><span>Allow up to <b id="rangeVal">+10 min</b> slower than the best spot</span>
@@ -170,7 +176,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
   <details class="note">
    <summary>How travel time is worked out</summary>
    <ul>
-    <li>Each friend uses only the modes ticked for them. Modes can be chained, but people only switch at stations, for example motorbike taxi → BTS → walk, or drive, park at the station → MRT → taxi. Walking to and from a station is always allowed when rail is ticked.</li>
+    <li>Each friend uses only the modes ticked for them. Modes can be chained, but people only switch at stations, for example motorbike taxi → BTS → walk, or drive, park at the station → MRT → taxi. Walking to and from a station is always allowed when rail is ticked, up to the walking limit.</li>
+    <li>Walking limit: each walking part (to a station, from a station, between lines, or a whole walk) is at most the distance set under Walking. Changing lines within that distance costs the walk, 1.5 min out, 2 min in and the new line’s wait.</li>
     <li>Own car: 3 min to reach the car and 5 min to park, at the meeting point or at a station. It can’t be used after the train.</li>
     <li>Taxi / Grab: 5 min wait (8 in rush hour). Motorbike taxi: 3 min wait (4 in rush hour), no expressways, slows down much less in traffic.</li>
     <li>Car speeds off-peak: expressway 80, main roads 40, small roads 20 km/h. Rush hour: about 45, 17 and 12 km/h. Motorbike taxi: 35 / 30 / 22 km/h off-peak, 26 / 22 / 18 in rush hour.</li>
@@ -184,10 +191,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #4d8dff;outline-offse
 </div>
 <script>
 {
-const COLORS=['#ff3d9a','#3dffb5','#4d8dff','#ff7a59','#ffd23d','#b57bff'];
+const COLORS=['#ff3d9a','#35f08a','#3d8bff','#ff9b1f','#23dcff','#b26bff'];
 const SPEED={motorway:[80,45],motorway_link:[50,30],trunk:[55,22],trunk_link:[40,20],primary:[40,17],primary_link:[30,15],secondary:[32,14],secondary_link:[25,12],tertiary:[28,13],tertiary_link:[22,12],unclassified:[22,12],residential:[20,12]};
 const MOTO={trunk:[35,26],trunk_link:[30,22],primary:[35,26],primary_link:[30,22],secondary:[32,24],secondary_link:[28,22],tertiary:[30,22],tertiary_link:[26,20],unclassified:[24,18],residential:[22,18]};
 const WIDTH={motorway:2.2,motorway_link:1.2,trunk:1.9,trunk_link:1.1,primary:1.6,primary_link:1,secondary:1.25,secondary_link:.9,tertiary:1,tertiary_link:.8,unclassified:.7,residential:.6};
+let walkLimit=800;
 const WALK=80,ACCESS=2,EGRESS=1.5,CAR_START=3,CAR_PARK=5,TAXI_WAIT=[5,8],MOTO_WAIT=[3,4];
 const MODES=[['car','Own car'],['taxi','Taxi / Grab'],['moto','Motorbike taxi'],['rail','BTS / MRT / rail'],['walk','Walk']];
 const DEFAULT_MODES={car:false,taxi:true,moto:true,rail:true,walk:true};
@@ -200,7 +208,7 @@ let M,N,E,nodeXY,eU,eV,eLen,eCls,eOne,gOff,gXY,cls,validNode;
 let G={},stops=[],segs=[],places=[];
 let friends=[],rush=false,result=null,adding=false,searchPin=null;
 let range=10,spots=[],selSpot=0,maxT=null,minT=null,bestMax=Infinity,bestNode=-1,zoneCount=0,grid=null;
-const CELL=400,SPOT_COL={A:'#ffffff',B:'#ffd23d'},OTHER_COL='#7ff3ff';
+const CELL=400,SPOT_COL={},OTHER_COL='#ffffff';
 let view={s:1,ox:0,oy:0},drawn={s:1,ox:0,oy:0};
 let order=null,edgeT=null,edgeOwn=null,animStart=0,animIdx=0,Tend=1,Tnow=0,animating=false;
 const map=$('map'),base=$('base'),flood=$('flood'),glow=$('glow'),over=$('over');
@@ -248,25 +256,29 @@ function buildGraphs(){
  for(let e=0;e<E;e++){
   const u=eU[e],v=eV[e],c=cls[eCls[e]],mw=c.startsWith('motorway');
   car.push([u,v,e,0]);if(!eOne[e])car.push([v,u,e,0]);
-  if(!mw){moto.push([u,v,e,0]);if(!eOne[e])moto.push([v,u,e,0]);walk.push([u,v,e,0],[v,u,e,0]);rail.push([u,v,e,0],[v,u,e,0]);validNode[u]=validNode[v]=1}
+  if(!mw){moto.push([u,v,e,0]);if(!eOne[e])moto.push([v,u,e,0]);walk.push([u,v,e,0],[v,u,e,0]);validNode[u]=validNode[v]=1}
  }
- let sid=N;
- M.rail.forEach(r=>{const fam=M.railFamilies[r.family];
-  r.stops.forEach((s,i)=>{s.id=sid++;s.fam=fam;s.line=shortLine(r.name);stops.push(s);
-   rail.push([s.node,s.id,s.id,1],[s.id,s.node,s.id,2]);
-   if(i>0){const p=r.stops[i-1];segs.push({a:p,b:s,col:r.colour,fam,line:s.line});rail.push([p.id,s.id,segs.length-1,3])}})});
- G.car=csr(N,car);G.moto=csr(N,moto);G.walk=csr(N,walk);G.rail=csr(sid,rail);
+ M.rail.forEach((r,ri)=>{const fam=M.railFamilies[r.family];
+  r.stops.forEach((s,i)=>{s.idx=stops.length;s.rv=ri;s.fam=fam;s.line=shortLine(r.name);stops.push(s);
+   if(i>0){const p=r.stops[i-1];segs.push({a:p,b:s,col:r.colour,fam,line:s.line})}})});
+ G.car=csr(N,car);G.moto=csr(N,moto);G.walk=csr(N,walk);buildRail();
  for(const rh of [0,1]){
   const w=(g,f)=>{const a=new Float32Array(g.to.length);for(let k=0;k<a.length;k++)a[k]=f(k);g.w[rh]=a};
   w(G.car,k=>{const e=G.car.ref[k],c=cls[eCls[e]];return eLen[e]/(SPEED[c][rh]*1000/60)+(c.startsWith('motorway')?0:(rh?.25:.08))});
   w(G.moto,k=>{const e=G.moto.ref[k],c=cls[eCls[e]];return eLen[e]/(MOTO[c][rh]*1000/60)+(rh?.1:.05)});
   w(G.walk,k=>eLen[G.walk.ref[k]]/WALK);
-  w(G.rail,k=>{const kd=G.rail.kind[k],r=G.rail.ref[k];
-   if(kd===0)return eLen[r]/WALK;
-   if(kd===1){const s=stops[r-N];return s.snap/WALK+ACCESS+(rh?s.fam.wait_rush:s.fam.wait_off)}
-   if(kd===2){const s=stops[r-N];return s.snap/WALK+EGRESS}
-   const g=segs[r];return Math.hypot(g.a.x-g.b.x,g.a.y-g.b.y)/(g.fam.speed*1000/60)+g.fam.dwell});
  }
+}
+/* rail graph over stops: rides along each line, plus walking transfers between lines within the walking limit */
+function buildRail(){const arcs=[],lim=Math.min(walkLimit,600);
+ segs.forEach((g,k)=>arcs.push([g.a.idx,g.b.idx,k,3]));
+ for(const a of stops)for(const b of stops){if(a.rv===b.rv)continue;const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<=lim)arcs.push([a.idx,b.idx,-1,4])}
+ const g=csr(stops.length,arcs);
+ for(const rh of [0,1]){const w=new Float32Array(g.to.length);
+  for(let k=0;k<w.length;k++){if(g.kind[k]===3){const s=segs[g.ref[k]];w[k]=Math.hypot(s.a.x-s.b.x,s.a.y-s.b.y)/(s.fam.speed*1000/60)+s.fam.dwell}
+   else{const a=stops[g.from[k]],b=stops[g.to[k]];w[k]=Math.hypot(a.x-b.x,a.y-b.y)*1.25/WALK+EGRESS+ACCESS+(rh?b.fam.wait_rush:b.fam.wait_off)}}
+  g.w[rh]=w}
+ G.rail=g;
 }
 
 function buildPlaces(){
@@ -277,48 +289,50 @@ function buildPlaces(){
  for(const p of places){p.key=(p.name+' '+p.th).toLowerCase().replace(/\s+/g,'');const [n,d]=nearestNode(p.x,p.y);p.node=n;p.nd=d}
 }
 
-function dijkstra(g,sources,w){
- const n=g.n,dist=new Float64Array(n).fill(Infinity),pred=new Int32Array(n).fill(-1);
- let cap=1<<16,hk=new Float64Array(cap),hv=new Int32Array(cap),hs=0;
- const push=(k,v)=>{if(hs===cap){cap*=2;const a=new Float64Array(cap);a.set(hk);hk=a;const b=new Int32Array(cap);b.set(hv);hv=b}
+function dijkstra(g,sources,w,cap=Infinity){
+ const n=g.n,dist=new Float64Array(n).fill(Infinity),pred=new Int32Array(n).fill(-1),start=isFinite(cap)?new Float64Array(n):null;
+ let hc=1<<16,hk=new Float64Array(hc),hv=new Int32Array(hc),hs=0;
+ const push=(k,v)=>{if(hs===hc){hc*=2;const a=new Float64Array(hc);a.set(hk);hk=a;const b=new Int32Array(hc);b.set(hv);hv=b}
   let i=hs++;while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hv[i]=hv[p];i=p}hk[i]=k;hv[i]=v};
- for(const [s,t] of sources)if(t<dist[s]){dist[s]=t;push(t,s)}
+ for(const [s,t,st] of sources)if(t<dist[s]&&(!start||t-(st??t)<=cap)){dist[s]=t;if(start)start[s]=st??t;push(t,s)}
  const {off,to}=g;
  while(hs){const d=hk[0],u=hv[0];hs--;
   if(hs){const k=hk[hs],v=hv[hs];let i=0;for(;;){let c=2*i+1;if(c>=hs)break;if(c+1<hs&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=k;hv[i]=v}
   if(d>dist[u])continue;
-  for(let a=off[u],b=off[u+1];a<b;a++){const v=to[a],nd=d+w[a];if(nd<dist[v]){dist[v]=nd;pred[v]=a;push(nd,v)}}}
+  if(start){const s0=start[u];for(let a=off[u],b=off[u+1];a<b;a++){const v=to[a],nd=d+w[a];if(nd<dist[v]&&nd-s0<=cap){dist[v]=nd;pred[v]=a;start[v]=s0;push(nd,v)}}}
+  else for(let a=off[u],b=off[u+1];a<b;a++){const v=to[a],nd=d+w[a];if(nd<dist[v]){dist[v]=nd;pred[v]=a;push(nd,v)}}}
  return {dist,pred};
 }
 
 /* Travel for one friend: direct trips with each ticked mode, plus
    [access mode] -> rail -> [walk | taxi | motorbike taxi], switching only at stations. */
-const PATHS=['car','taxi','moto','walk','rail','postTaxi','postMoto'];
+const PATHS=['car','taxi','moto','walk','postWalk','postTaxi','postMoto'];
 function travel(f){
- const rh=rush?1:0,m=f.modes,key=rh+JSON.stringify(m);
+ const rh=rush?1:0,m=f.modes,key=rh+'|'+walkLimit+JSON.stringify(m),cap=walkLimit/WALK;
  if(f.cache&&f.cache.key===key)return f.cache;
  const R={key},src=f.node,walk0=f.snap/WALK;
  if(m.car)R.car=dijkstra(G.car,[[src,CAR_START+walk0]],G.car.w[rh]);
  if(m.taxi)R.taxi=dijkstra(G.car,[[src,TAXI_WAIT[rh]+walk0]],G.car.w[rh]);
  if(m.moto)R.moto=dijkstra(G.moto,[[src,MOTO_WAIT[rh]+walk0]],G.moto.w[rh]);
- if(m.walk||m.rail)R.walk=dijkstra(G.walk,[[src,walk0]],G.walk.w[rh]);
+ if(m.walk||m.rail)R.walk=dijkstra(G.walk,[[src,walk0,0]],G.walk.w[rh],cap);
  if(m.rail){
   const seeds=[];R.pre=new Int8Array(stops.length);
   stops.forEach((s,i)=>{const opts=[['walk',R.walk.dist[s.node]],['car',R.car&&R.car.dist[s.node]+CAR_PARK],['taxi',R.taxi&&R.taxi.dist[s.node]+1],['moto',R.moto&&R.moto.dist[s.node]+.5]];
    let best=Infinity,bm=0;opts.forEach(([k,t],j)=>{if(t!==undefined&&t!==false&&t<best){best=t;bm=j}});
-   if(isFinite(best)){R.pre[i]=bm;seeds.push([s.id,best+s.snap/WALK+ACCESS+(rh?s.fam.wait_rush:s.fam.wait_off)])}});
+   if(isFinite(best)){R.pre[i]=bm;seeds.push([i,best+s.snap/WALK+ACCESS+(rh?s.fam.wait_rush:s.fam.wait_off)])}});
   R.rail=dijkstra(G.rail,seeds,G.rail.w[rh]);
-  const post=(g,wait)=>{const seedStop=new Int32Array(N).fill(-1),seeds=[],best=new Float64Array(N).fill(Infinity);
-   stops.forEach((s,i)=>{const t=R.rail.dist[s.id]+EGRESS+s.snap/WALK+wait;if(t<best[s.node]){best[s.node]=t;seedStop[s.node]=i}});
-   for(let n=0;n<N;n++)if(isFinite(best[n]))seeds.push([n,best[n]]);
-   const r=dijkstra(g,seeds,g.w[rh]);r.seedStop=seedStop;return r};
+  const post=(g,wait,c=Infinity)=>{const seedStop=new Int32Array(N).fill(-1),seeds=[],best=new Float64Array(N).fill(Infinity),st=new Float64Array(N);
+   stops.forEach((s,i)=>{const out=R.rail.dist[i]+EGRESS,t=out+s.snap/WALK+wait;if(t<best[s.node]){best[s.node]=t;st[s.node]=out;seedStop[s.node]=i}});
+   for(let n=0;n<N;n++)if(isFinite(best[n]))seeds.push([n,best[n],isFinite(c)?st[n]:best[n]]);
+   const r=dijkstra(g,seeds,g.w[rh],c);r.seedStop=seedStop;return r};
+  R.postWalk=post(G.walk,0,cap);
   if(m.taxi)R.postTaxi=post(G.car,TAXI_WAIT[rh]);
   if(m.moto)R.postMoto=post(G.moto,MOTO_WAIT[rh]);
  }
  // best arrival per road node
  const T=new Float32Array(N).fill(Infinity),how=new Uint8Array(N);
  const take=(arr,code,add=0)=>{if(!arr)return;const d=arr.dist;for(let i=0;i<N;i++){const t=d[i]+add;if(t<T[i]){T[i]=t;how[i]=code}}};
- take(R.car,0,CAR_PARK);take(R.taxi,1);take(R.moto,2);if(m.walk)take(R.walk,3);take(R.rail,4);take(R.postTaxi,5);take(R.postMoto,6);
+ take(R.car,0,CAR_PARK);take(R.taxi,1);take(R.moto,2);if(m.walk)take(R.walk,3);take(R.postWalk,4);take(R.postTaxi,5);take(R.postMoto,6);
  R.T=T;R.how=how;f.cache=R;return R;
 }
 
@@ -327,18 +341,18 @@ function backtrack(g,r,n,kind,out){ // walks pred arcs back from n; returns the 
  while(r.pred[v]>=0&&guard++<300000){const a=r.pred[v],k=g.kind[a],ref=g.ref[a];
   if(k===0){const pts=[];for(let j=gOff[ref+1]-1;j>=gOff[ref];j--)pts.push([gXY[2*j],gXY[2*j+1]]);out.push({pts,kind})}
   else if(k===3){const s=segs[ref];out.push({pts:[[s.b.x,s.b.y],[s.a.x,s.a.y]],kind:'rail',col:s.col,line:s.line})}
+  else if(k===4){const a2=stops[g.to[a]],b2=stops[g.from[a]];out.push({pts:[[a2.x,a2.y],[b2.x,b2.y]],kind:'walk'})}
   v=g.from[a]}
  return v;
 }
 function routeOf(f,n){ // list of segments from n back to the start, plus a readable summary
  const R=f.cache,code=R.how[n],out=[];
  const pre=(stopIdx)=>{const s=stops[stopIdx],pm=['walk','car','taxi','moto'][R.pre[stopIdx]];backtrack(pm==='car'||pm==='taxi'?G.car:pm==='moto'?G.moto:G.walk,R[pm],s.node,pm,out)};
- const railBack=(v)=>{const at=backtrack(G.rail,R.rail,v,'walk',out);pre(at-N)};
+ const railBack=(si)=>{const at=backtrack(G.rail,R.rail,si,'rail',out);pre(at)};
  if(code<=3){const k=PATHS[code];backtrack(k==='moto'?G.moto:k==='walk'?G.walk:G.car,R[k],n,k,out)}
- else if(code===4)railBack(n);
- else{const k=code===5?'taxi':'moto',r=code===5?R.postTaxi:R.postMoto,at=backtrack(k==='moto'?G.moto:G.car,r,n,k,out);railBack(stops[r.seedStop[at]].id)}
+ else{const k=PATHS[code],g=k==='postWalk'?G.walk:k==='postMoto'?G.moto:G.car,r=R[k],at=backtrack(g,r,n,k==='postWalk'?'walk':k==='postMoto'?'moto':'taxi',out);railBack(r.seedStop[at])}
  out.reverse();
- const words=[];for(const s of out){const w=s.kind==='rail'?s.line:MODE_WORD[s.kind];if(words[words.length-1]!==w)words.push(w)}
+ const words=out.length&&out[0].kind==='rail'?['walk']:[];for(const s of out){const w=s.kind==='rail'?s.line:MODE_WORD[s.kind];if(words[words.length-1]!==w)words.push(w)}
  return {segs:out,text:words.join(' → ')||'walk'};
 }
 
@@ -391,13 +405,12 @@ function computeSpots(){spots=[];zoneCount=0;if(!maxT||bestNode<0)return;
 }
 function spotTrips(sp){return friends.map(f=>({f,t:f.cache.T[sp.node],...routeOf(f,sp.node)}))}
 function drawZone(){if(!spots.length||animating)return;const c=ctxF,lim=bestMax+range;
- c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,0,flood.width,flood.height);c.globalCompositeOperation='source-over';
  c.setTransform(DPR,0,0,DPR,0,0);c.lineCap='round';c.lineJoin='round';
  // brightness by minutes above the best spot, not by share of the range, so a wide range fades out instead of painting the city white
- const bins=[[],[],[],[],[]],step=[2,4,7,12,Infinity],alpha=[1,.6,.32,.16,.08],wid=[1.2,.8,.4,.2,0];
+ const bins=[[],[],[],[],[]],step=[2,4,7,12,Infinity],alpha=[1,.75,.5,.28,.14],wid=[1.8,1.2,.7,.35,.1];
  for(let e=0;e<E;e++){const m=Math.max(maxT[eU[e]],maxT[eV[e]]);if(m>lim)continue;const d=m-bestMax;let b=0;while(d>step[b])b++;bins[b].push(e)}
  for(let b=bins.length-1;b>=0;b--){const list=bins[b];if(!list.length)continue;for(let ci=0;ci<cls.length;ci++){c.beginPath();let any=false;for(const e of list)if(eCls[e]===ci){edgePath(c,e);any=true}
-  if(any){c.strokeStyle=`rgba(255,246,216,${alpha[b]})`;c.lineWidth=lw(cls[ci])+wid[b];c.stroke()}}}
+  if(any){c.strokeStyle=`rgba(255,255,255,${alpha[b]})`;c.lineWidth=lw(cls[ci])+wid[b];c.stroke()}}}
 }
 
 /* ---------- view ---------- */
@@ -427,7 +440,7 @@ function drawBase(){const c=ctxB;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0
 }
 function drawEdges(from,to){if(!order)return;const c=ctxF;c.setTransform(DPR,0,0,DPR,0,0);c.lineCap='round';c.lineJoin='round';
  const groups=new Map();for(let k=from;k<to;k++){const e=order[k];if(!isFinite(edgeT[e]))break;const key=edgeOwn[e]*16+eCls[e];let g=groups.get(key);if(!g)groups.set(key,g=[]);g.push(e)}
- for(const [key,list] of groups){const fi=key>>4,ci=key&15;c.beginPath();for(const e of list)edgePath(c,e);c.strokeStyle=COLORS[friends[fi]?friends[fi].ci:0];c.globalAlpha=view.s>0.05?.55:.9;c.lineWidth=lw(cls[ci]);c.stroke()}
+ for(const [key,list] of groups){const fi=key>>4,ci=key&15;c.beginPath();for(const e of list)edgePath(c,e);c.strokeStyle=COLORS[friends[fi]?friends[fi].ci:0];c.globalAlpha=view.s>0.05?.85:.95;c.lineWidth=lw(cls[ci]);c.stroke()}
  c.globalAlpha=1}
 function syncGlow(){ctxG.setTransform(1,0,0,1,0,0);ctxG.clearRect(0,0,glow.width,glow.height);ctxG.drawImage(flood,0,0)}
 function redrawFlood(upto){ctxF.setTransform(1,0,0,1,0,0);ctxF.clearRect(0,0,flood.width,flood.height);drawEdges(0,upto);drawZone();syncGlow()}
@@ -470,14 +483,17 @@ function drawOverlay(){const c=ctxO;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(
  for(const g of segs){c.beginPath();c.moveTo(sx(g.a.x),sy(g.a.y));c.lineTo(sx(g.b.x),sy(g.b.y));c.strokeStyle='#05070fcc';c.lineWidth=4.5;c.stroke();c.strokeStyle=g.col||'#fff';c.lineWidth=2.2;c.stroke()}
  const done=!animating;
  const cur=spots[selSpot];
- if(cur&&done)for(const tr of spotTrips(cur))for(const sg of tr.segs){c.beginPath();sg.pts.forEach(([x,y],i)=>i?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y)));
-  c.setLineDash(sg.kind==='walk'?[2,4]:sg.kind==='moto'?[7,4]:[]);c.strokeStyle=sg.kind==='rail'?(sg.col||'#fff'):'#ffffff';c.lineWidth=sg.kind==='rail'?4.5:2.4;c.stroke()}
+ if(cur&&done){const trs=spotTrips(cur);
+  for(const pass of [0,1])for(const tr of trs)for(const sg of tr.segs){c.beginPath();sg.pts.forEach(([x,y],i)=>i?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y)));
+   const rail=sg.kind==='rail';
+   if(!pass){c.setLineDash([]);c.strokeStyle='#05070f';c.lineWidth=rail?9:8;c.globalAlpha=.85;c.stroke();c.globalAlpha=1;continue}
+   c.setLineDash(sg.kind==='walk'?[1,6]:sg.kind==='moto'?[9,5]:[]);c.strokeStyle=rail?(sg.col||'#fff'):COLORS[tr.f.ci];c.lineWidth=rail?5.5:sg.kind==='walk'?4.5:4;c.stroke()}}
  c.setLineDash([]);
  drawLabels(c);
  if(spots.length){const t=performance.now()/600;
   spots.forEach((sp,i)=>{if(!done&&!(sp.k==='A'&&Tnow>=bestMax))return;const x=sx(nx(sp.node)),y=sy(ny(sp.node)),col=SPOT_COL[sp.k]||OTHER_COL,on=i===selSpot;
-   if(on){c.beginPath();c.arc(x,y,15+(reduced?0:3*Math.sin(t)),0,7);c.fillStyle=col+'40';c.fill()}
-   c.beginPath();c.arc(x,y,on?10:8,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle='#05070f';c.stroke();
+   if(on){c.beginPath();c.arc(x,y,17+(reduced?0:3*Math.sin(t)),0,7);c.fillStyle='#ffffff38';c.fill()}
+   c.beginPath();c.arc(x,y,on?12:9,0,7);c.fillStyle=col;c.fill();c.lineWidth=3;c.strokeStyle='#05070f';c.stroke();c.beginPath();c.arc(x,y,on?13.5:10.5,0,7);c.lineWidth=1.2;c.strokeStyle='#ffffff';c.stroke();
    c.fillStyle='#05070f';c.font=`700 ${on?12:11}px "Space Grotesk",sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(sp.k,x,y+.5);c.textAlign='left'});
   if(done&&!reduced)requestAnimationFrame(()=>{if(!animating&&spots.length)drawOverlay()})}
  if(searchPin){const x=sx(searchPin.x),y=sy(searchPin.y);c.beginPath();c.moveTo(x,y);c.arc(x,y-18,9,Math.PI*.75,Math.PI*.25);c.closePath();c.fillStyle='#ffffff';c.fill();c.beginPath();c.arc(x,y-18,3.5,0,7);c.fillStyle='#05070f';c.fill();placePopup()}
@@ -518,8 +534,10 @@ function renderSpots(){if(!spots.length)return;
 function selectSpot(i){selSpot=i;renderSpots();drawOverlay()}
 $('spotList').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(b)selectSpot(+b.dataset.spot)});
 $('range').addEventListener('input',e=>{range=+e.target.value;$('rangeVal').textContent=`+${range} min`;clearTimeout(rangeTimer);rangeTimer=setTimeout(()=>{computeSpots();renderSpots();redrawFlood(animating?animIdx:order.length);drawOverlay()},60)});
-let rangeTimer=0;
-function renderLegend(){$('legend').innerHTML=['station','mall','university','hospital','park','temple','market','attraction'].map(k=>`<span><i style="background:${CAT_COL[k]}"></i>${CAT_NAME[k]}</span>`).join('')+'<span><i style="background:#fff6d8"></i>In range: where the waves meet</span><span>Routes to the selected spot: solid car or taxi, dashed motorbike, dotted walk</span>'}
+let rangeTimer=0,walkTimer=0;
+$('walkLim').addEventListener('input',e=>{walkLimit=+e.target.value;$('walkVal').textContent=walkLimit>=1000?`${(walkLimit/1000).toFixed(1)} km`:`${walkLimit} m`;
+ clearTimeout(walkTimer);walkTimer=setTimeout(()=>{buildRail();if(friends.length)busy(compute)},250)});
+function renderLegend(){$('legend').innerHTML=['station','mall','university','hospital','park','temple','market','attraction'].map(k=>`<span><i style="background:${CAT_COL[k]}"></i>${CAT_NAME[k]}</span>`).join('')+'<span><i style="background:#fff"></i>White roads: in range, where the waves meet</span><span>Routes to the selected spot in each friend’s colour: solid car or taxi, dashed motorbike, dotted walk, rail in its line colour</span>'}
 
 /* ---------- friends ---------- */
 let nextId=1;
@@ -602,6 +620,7 @@ const ro=new ResizeObserver(()=>{if(!M)return;const keep={...view};resize();if(u
 
 // test hook: add a friend by latitude/longitude
 window.meetupAdd=(lat,lon,name)=>{const o=M.origin;addFriend((lon-o.lon)*o.mPerDegLon,(lat-o.lat)*o.mPerDegLat,name)};
+window.meetupRoute=(fi,lat,lon)=>{const o=M.origin,[n]=nearestNode((lon-o.lon)*o.mPerDegLon,(lat-o.lat)*o.mPerDegLat),f=friends[fi],R=travel(f);return {min:Math.round(R.T[n]),text:routeOf(f,n).text}};
 load().catch(err=>{$('progText').textContent='Could not load the map data: '+err.message});
 renderPanel();
 }
