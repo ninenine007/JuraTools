@@ -149,6 +149,7 @@
     .card[data-cat="finance"]   { --glow: 0 6px 24px rgba(79,70,229,0.14);  }
     .card[data-cat="corpus"]    { --glow: 0 6px 24px rgba(146,64,14,0.14); }
     .card[data-cat="docauto"]   { --glow: 0 6px 24px rgba(15,118,110,0.15); }
+    .card[data-cat="knowledge"] { --glow: 0 6px 24px rgba(63,125,42,0.15); }
 
     .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .card-icon {
@@ -166,6 +167,7 @@
     .card[data-cat="finance"]   .card-icon { background: linear-gradient(145deg, #e0e7ff, #c7d2fe); }
     .card[data-cat="corpus"]    .card-icon { background: linear-gradient(145deg, #f5e6d8, #e8cdb0); }
     .card[data-cat="docauto"]   .card-icon { background: linear-gradient(145deg, #ccfbf1, #99f6e4); }
+    .card[data-cat="knowledge"] .card-icon { background: linear-gradient(145deg, #e6f2dc, #d3e6c5); }
 
     .card-badge {
       display: inline-flex; align-items: center;
@@ -298,7 +300,7 @@
       <span style="color:#d1d1d6">·</span>
       <span>🔒 No data sent anywhere</span>
       <span style="color:#d1d1d6">·</span>
-      <span>📦 49 tools · 8 collections</span>
+      <span>📦 50 tools · 9 collections</span>
     </div>
   </div>
 
@@ -415,6 +417,21 @@
             <a class="btn btn-open" href="document-automation/">Open →</a>
             <a class="btn btn-source" href="https://github.com/ninenine007/JuraTools/tree/main/document-automation" target="_blank" rel="noopener">Source</a>
             <button class="btn btn-copy" data-copy="document-automation/">Copy link</button>
+          </div>
+        </article>
+
+        <article class="card" data-cat="knowledge" data-tags="knowledge base collection hub reference mind map company registration documents dbd memorandum articles of association share register share certificate affidavit capital increase capital reduction share transfer director change registered office deadline fine special resolution checklist คลังความรู้ แผนที่เอกสารทะเบียนบริษัท แผนผัง ทะเบียนบริษัท จดทะเบียน บอจ.2 บอจ.3 บอจ.4 บอจ.5 บอจ2 บอจ3 บอจ4 บอจ5 แบบ ว. แบบ ก. หนังสือบริคณห์สนธิ ข้อบังคับ หนังสือรับรอง ใบหุ้น สมุดทะเบียนผู้ถือหุ้น จัดตั้งบริษัท เพิ่มทุน ลดทุน โอนหุ้น เปลี่ยนชื่อบริษัท ย้ายสำนักงาน วัตถุที่ประสงค์ กรรมการ อำนาจกรรมการ มติพิเศษ กำหนดเวลา ค่าปรับ กรมพัฒนาธุรกิจการค้า">
+          <div class="card-head">
+            <div class="card-icon">🗺️</div>
+            <span class="card-badge badge-new">New</span>
+          </div>
+          <div class="card-sub">Collection</div>
+          <h3 class="card-title">Knowledge Base</h3>
+          <p class="card-desc">Reference pages for Thai legal practice — the <strong>Company Registration Document Map</strong> (แผนที่เอกสารทะเบียนบริษัท) links 18 company events, 20 data items and 12 documents: pick an event and see which documents change, the resolution, the deadline, the fine, the CCC section and a filing checklist.</p>
+          <div class="card-actions">
+            <a class="btn btn-open" href="knowledge-base/">Open →</a>
+            <a class="btn btn-source" href="https://github.com/ninenine007/JuraTools/tree/main/knowledge-base" target="_blank" rel="noopener">Source</a>
+            <button class="btn btn-copy" data-copy="knowledge-base/">Copy link</button>
           </div>
         </article>
 
@@ -543,6 +560,10 @@
       <div class="section-head-line"></div>
     </div>
     <div class="changelog">
+      <div class="cl-item">
+        <span class="cl-date">Dec 2026</span>
+        <span class="cl-text">Added the <strong>Knowledge Base</strong> collection with its first page, the <strong>Company Registration Document Map</strong> (แผนที่เอกสารทะเบียนบริษัท) — an interactive map of which company documents change when an event happens, under which provision and by when.</span>
+      </div>
       <div class="cl-item">
         <span class="cl-date">Dec 2026</span>
         <span class="cl-text">Added <strong>Step Plan Studio</strong> to <strong>Corporate Tools</strong> (แผนขั้นตอนการปรับโครงสร้าง) — draw the group as it stands, then record each step of a restructuring on the same chart. Each step keeps only what it changes, so stepping back and forth replays the plan; what is new, changed or removed is highlighted against the step before or the opening structure, with old → new on every changed percentage. The change is written out in English and Thai from the chart — a sale of shares, a new issue and the dilution it causes, a loan, a new company, a dissolution — and can be overridden by hand. Boxes carry jurisdiction, registration number and fields you define; a legend and layer switches for shareholding, control, debt, contracts and funds flows; and the plan goes out as a Word step plan — background, summary table, the opening structure, then a page per step with its changes, its funds flow table and its diagram — or as PNG and SVG.</span>
