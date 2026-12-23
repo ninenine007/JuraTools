@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- The browser itself blocks every network request from this page. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; font-src blob: data:; connect-src blob: data:; form-action 'none'; base-uri 'none'" />
+  <title>PDF Organizer &amp; Search — JuraTools</title>
+  <meta name="description" content="Merge, reorder, split, rotate, highlight and search PDFs, with flexible Thai matching. Runs entirely in your browser." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Noto Sans Thai", sans-serif;
+      -webkit-font-smoothing: antialiased; color: #1c1c1e; min-height: 100vh; font-size: 14px; line-height: 1.5;
+      background: #f2f2f7;
+      background-image:
+        radial-gradient(ellipse 1100px 700px at 10% 0%, rgba(167,243,208,0.4) 0%, transparent 60%),
+        radial-gradient(ellipse 900px 500px at 100% 95%, rgba(218,205,255,0.25) 0%, transparent 55%);
+    }
+    button, input, select { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    .nav {
+      position: sticky; top: 0; z-index: 20; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 24px;
+      background: rgba(242,242,247,0.82); backdrop-filter: blur(24px) saturate(200%); -webkit-backdrop-filter: blur(24px) saturate(200%);
+      border-bottom: 1px solid rgba(0,0,0,0.08); white-space: nowrap;
+    }
+    .nav a { color: inherit; text-decoration: none; }
+    .nav-wordmark { font-size: 15px; font-weight: 700; letter-spacing: -0.4px; }
+    .nav-sep { color: #aeaeb2; }
+    .nav-title { font-weight: 500; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; }
+    .nav-back { margin-left: auto; padding: 6px 12px; border-radius: 9px; font-size: 13px; background: rgba(0,0,0,0.055); border: 1px solid rgba(0,0,0,0.1); }
+
+    .page { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+    h1 {
+      font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -1px; line-height: 1.15;
+      background: linear-gradient(135deg, #1c1c1e 0%, #0d9488 70%, #2979ff 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .th { color: #6e6e73; font-weight: 600; margin: 2px 0 6px; }
+    header p { color: #5f5f64; max-width: 680px; }
+    header { margin-bottom: 22px; }
+
+    .card { background: rgba(255,255,255,0.86); border: 1px solid rgba(255,255,255,0.9); border-radius: 16px; box-shadow: 0 1px 1px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.07); padding: 18px 20px; margin-bottom: 16px; }
+    .card h2 { font-size: 16px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 9px; }
+    .step-n { width: 22px; height: 22px; border-radius: 50%; background: #0d7a70; color: #fff; font-size: 12px; display: grid; place-items: center; flex-shrink: 0; }
+    .note { font-size: 13px; color: #5f5f64; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .row + .row { margin-top: 10px; }
+    .gap { flex: 1; }
+
+    .btn { padding: 7px 13px; border-radius: 9px; border: 1px solid rgba(0,0,0,0.14); background: #fff; font-size: 13px; font-weight: 550; cursor: pointer; }
+    .btn:hover:not(:disabled) { background: #f2f7f6; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .btn-primary { background: #0d7a70; border-color: #0d7a70; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #0a655d; }
+    input[type=text], input[type=password], input[type=number], select { padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(0,0,0,0.18); background: #fff; }
+    input[type=number] { width: 72px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+    .drop { border: 2px dashed rgba(13,148,136,0.45); border-radius: 12px; background: rgba(13,148,136,0.05); padding: 22px; text-align: center; }
+    .drop.over { background: rgba(13,148,136,0.16); }
+    .drop p { margin-top: 8px; }
+    #files { list-style: none; }
+    #files li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 2px; border-top: 1px solid rgba(0,0,0,0.07); }
+    #files li:first-child { margin-top: 12px; }
+    #files .meta { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .warn { color: #8a4b00; font-size: 13px; }
+    .callout { border-radius: 10px; padding: 9px 13px; font-size: 13px; margin-top: 10px; background: #fff5e2; border: 1px solid #f1d7a5; color: #6f3d00; white-space: pre-line; }
+    .callout.red { background: #fff0f0; border-color: #f2bcbc; color: #96201f; }
+    .callout.green { background: #ebf8f1; border-color: #b5dfc7; color: #135c37; }
+
+    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 10px; max-height: 68vh; overflow: auto; margin-top: 12px; padding: 8px; background: rgba(0,0,0,0.035); border-radius: 12px; }
+    .pg { position: relative; border-radius: 10px; padding: 7px; border: 2px solid transparent; background: rgba(255,255,255,0.75); min-width: 0; }
+    .pg.sel { border-color: #0d9488; background: #e3f5f2; }
+    .pg.before::before, .pg.after::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: #2979ff; }
+    .pg.before::before { left: -9px; } .pg.after::after { right: -9px; }
+    .thumb { display: grid; place-items: center; width: 100%; height: 160px; border: 0; background: none; cursor: grab; }
+    .thumb img { max-width: 100%; max-height: 160px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); pointer-events: none; }
+    .thumb .ph { width: 108px; height: 152px; background: #fff; border: 1px solid #d5d5da; display: grid; place-items: center; font-size: 12px; color: #6e6e73; }
+    .cap { font-size: 12px; margin-top: 5px; display: flex; align-items: center; gap: 5px; }
+    .cap b { font-variant-numeric: tabular-nums; }
+    .cap span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5f5f64; }
+    .cap button { border: 1px solid rgba(0,0,0,0.14); background: #fff; border-radius: 6px; font-size: 11px; padding: 2px 6px; cursor: pointer; }
+    .hlcount { position: absolute; top: 10px; right: 10px; background: #ffe066; border-radius: 6px; font-size: 11px; font-weight: 700; padding: 1px 6px; }
+
+    #q { flex: 1; min-width: 220px; font-size: 15px; }
+    #results { margin-top: 10px; }
+    .hit { display: flex; gap: 10px; padding: 9px 2px; border-top: 1px solid rgba(0,0,0,0.07); }
+    .hit > input { margin-top: 4px; }
+    .hit .body { min-width: 0; flex: 1; }
+    .snip { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+    .snip:hover { background: #e9f6f4; }
+    mark { background: #ffe066; color: inherit; }
+
+    dialog { border: 0; border-radius: 16px; margin: auto; padding: 18px 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+    dialog::backdrop { background: rgba(0,0,0,0.45); }
+    #viewer { width: min(1100px, 96vw); height: 94vh; max-width: none; max-height: none; padding: 0; overflow: hidden; }
+    #viewer[open] { display: flex; flex-direction: column; }
+    .vbar { padding: 10px 14px; border-bottom: 1px solid rgba(0,0,0,0.1); }
+    #vTitle { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+    #vScroll { flex: 1; overflow: auto; background: #dcdce2; padding: 16px; }
+    #vPage { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.3); }
+    #vPage canvas, #vPage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    #vPage svg { pointer-events: none; mix-blend-mode: multiply; }
+    .swatch { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.3); cursor: pointer; }
+    #vHls { max-height: 110px; overflow: auto; }
+    #vHls:not(:empty) { padding: 8px 14px; border-top: 1px solid rgba(0,0,0,0.1); }
+    .hlrow { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+    .hlrow i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0; }
+    .hlrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* pdf.js text layer: transparent, selectable text over the rendered page */
+    .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; -webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; }
+    .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+    .textLayer ::selection { background: rgba(0,100,255,0.28); }
+    .textLayer br::selection { background: transparent; }
+    .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+    .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+    .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+
+    footer { color: #5f5f64; font-size: 12.5px; text-align: center; margin-top: 26px; }
+    details summary { cursor: pointer; font-weight: 600; }
+    details li { margin: 5px 0 0 18px; }
+    @media (max-width: 560px) {
+      .nav { padding: 0 14px; } .nav-title, .nav-sep.last { display: none; }
+      .page { padding: 22px 12px 40px; } .card { padding: 15px 13px; }
+      #grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a class="nav-wordmark" href="../index.html">JuraTools</a><span class="nav-sep">/</span>
+    <a href="index.html">Utilities</a><span class="nav-sep last">/</span>
+    <span class="nav-title">PDF Organizer &amp; Search</span>
+    <a class="nav-back" href="index.html">← All</a>
+  </nav>
+
+  <main class="page">
+    <header>
+      <h1>PDF Organizer &amp; Search</h1>
+      <div class="th">จัดหน้า ไฮไลต์ และค้นหาข้อความใน PDF</div>
+      <p>Merge, reorder, split, rotate and highlight pages, then search every open PDF at once. Your original files are never changed: each save makes a new file.</p>
+    </header>
+
+    <section class="card" aria-labelledby="h1a">
+      <h2 id="h1a"><span class="step-n">1</span>Which PDFs?</h2>
+      <div class="drop" id="drop">
+        <button class="btn btn-primary" id="pick" type="button">Choose PDFs…</button>
+        <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden />
+        <p class="note">or drop them here. Nothing is uploaded.</p>
+      </div>
+      <ul id="files"></ul>
+      <div id="loadMsg" class="callout red" role="alert" hidden></div>
+    </section>
+
+    <section class="card" id="arrange" aria-labelledby="h2a" hidden>
+      <h2 id="h2a"><span class="step-n">2</span>What order should the pages be in?</h2>
+      <div class="row">
+        <input type="text" id="selRange" placeholder="Pages, e.g. 1-3, 5, 8-" aria-label="Pages to select" />
+        <button class="btn" data-act="selectRange" type="button">Select these</button>
+        <button class="btn" data-act="all" type="button">Select all</button>
+        <button class="btn" data-act="none" type="button">Clear selection</button>
+        <span class="gap"></span>
+        <button class="btn" data-act="undo" type="button">Undo</button>
+        <button class="btn" data-act="redo" type="button">Redo</button>
+      </div>
+      <div class="row">
+        <button class="btn need" data-act="left" type="button">← Move earlier</button>
+        <button class="btn need" data-act="right" type="button">Move later →</button>
+        <label class="inline">Move to position <input type="number" id="moveTo" min="1" /></label>
+        <button class="btn need" data-act="moveTo" type="button">Move</button>
+        <button class="btn need" data-act="ccw" type="button">Rotate left</button>
+        <button class="btn need" data-act="cw" type="button">Rotate right</button>
+        <button class="btn need" data-act="delete" type="button">Delete</button>
+        <button class="btn" data-act="blank" type="button">Insert blank page</button>
+      </div>
+      <p class="note" id="selInfo" role="status" style="margin-top:8px"></p>
+      <div id="grid"></div>
+    </section>
+
+    <section class="card" id="saveCard" aria-labelledby="h3a" hidden>
+      <h2 id="h3a"><span class="step-n">3</span>What do you want to save?</h2>
+      <div class="row">
+        <label class="inline">File name <input type="text" id="outName" size="32" /></label>
+        <button class="btn btn-primary" data-act="saveAll" type="button">Save all pages</button>
+        <button class="btn need" data-act="saveSel" type="button">Save selected pages</button>
+      </div>
+      <div class="row">
+        <label class="inline">Split
+          <select id="splitMode"><option value="n">every so many pages</option><option value="r">by page ranges</option></select></label>
+        <input type="number" id="splitN" min="1" value="1" aria-label="Pages in each file" />
+        <input type="text" id="splitR" placeholder="1-3, 4-10, 11-" aria-label="Page ranges, one file each" hidden />
+        <button class="btn" data-act="split" type="button">Save split files (.zip)</button>
+      </div>
+      <div id="saveMsg" class="callout" role="status" hidden></div>
+    </section>
+
+    <section class="card" id="searchCard" aria-labelledby="h4a" hidden>
+      <h2 id="h4a"><span class="step-n">4</span>What are you looking for?</h2>
+      <div class="row">
+        <input type="text" id="q" placeholder="Word or phrase, Thai or English" aria-label="Word or phrase to find" />
+        <label class="inline"><input type="checkbox" id="tones" /> Ignore tone marks (หุ้น = หุน)</label>
+      </div>
+      <p class="note" style="margin-top:8px">Finds the exact phrase within a page. Capitals don’t matter, ๑ and 1 are the same, and spaces are ignored when the phrase contains Thai.</p>
+      <p class="note" id="indexInfo" role="status"></p>
+      <div id="textWarn" class="callout" hidden></div>
+      <div id="results"></div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>What this tool cannot do</summary>
+        <ul class="note">
+          <li>It has no OCR. A scanned page can be arranged and rotated, but its text cannot be searched or highlighted.</li>
+          <li>A match that runs from one page onto the next is not found.</li>
+          <li>Encrypted PDFs can be opened and searched, but not rearranged, highlighted or saved.</li>
+          <li>Bookmarks and working form fields are kept only when you save one whole file in its original order. Merging, splitting, reordering or deleting drops them.</li>
+          <li>Any saved copy breaks a digital signature. Keep the signed original.</li>
+          <li>Highlights already inside a PDF are shown and kept, but cannot be removed here.</li>
+          <li>Deleting a page removes it from the saved file, but highlighting is not redaction.</li>
+        </ul>
+      </details>
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="reset" type="button">Reset everything</button></div>
+    </section>
+
+    <footer>
+      Uses pdf.js 4.10.38 (Mozilla, Apache-2.0) and pdf-lib 1.17.1 (MIT), both built into this page.<br>
+      Runs entirely in your browser. Files are not stored and are forgotten when you close the page.
+    </footer>
+  </main>
+
+  <dialog id="viewer" aria-labelledby="vTitle">
+    <div class="vbar">
+      <div class="row">
+        <span id="vTitle"></span><span class="gap"></span>
+        <button class="btn" id="vPrev" type="button">← Previous</button>
+        <button class="btn" id="vNext" type="button">Next →</button>
+        <button class="btn" id="vOut" type="button" aria-label="Zoom out">−</button>
+        <button class="btn" id="vIn" type="button" aria-label="Zoom in">+</button>
+        <button class="btn" id="vClose" type="button">Close</button>
+      </div>
+      <div class="row" id="vTools">
+        <span class="note" id="vHint" role="status"></span>
+        <span id="vSwatches" class="row"></span>
+      </div>
+    </div>
+    <div id="vScroll" tabindex="0" aria-label="Page"><div id="vPage"></div></div>
+    <div id="vHls"></div>
+  </dialog>
+
+  <dialog id="pwDialog" aria-labelledby="pwText">
+    <form method="dialog">
+      <p id="pwText" style="margin-bottom:10px"></p>
+      <div class="row">
+        <input type="password" id="pw" aria-label="Password" autocomplete="off" />
+        <button class="btn btn-primary" value="ok">Open</button>
+        <button class="btn" value="cancel" formnovalidate>Skip this file</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="text/plain" id="pdfWorkerSrc">/*@PDFWORKER@*/</script>
+  <script>/*@PDFLIB@*/</script>
+  <script type="module">/*@PDFJS@*/</script>
+  <script id="engine">/*@ENGINE@*/</script>
+  <script id="app">/*@APP@*/</script>
+</body>
+</html>

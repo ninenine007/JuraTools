@@ -18,7 +18,7 @@ Tools are grouped into collections, each with its own hub page:
 | `document-automation/` | Document Automation (formerly Litigation Tools; `litigation-tools/` now only redirects) — the firm's documents filled from what changes and exported as Word: the Attorney Appointment (ใบแต่งทนายความ, form ๙), the Power of Attorney to Sue (หนังสือมอบอำนาจให้ฟ้องคดี), and the Certified ID Copy (สำเนาบัตรประชาชน รับรองสำเนาถูกต้อง) as an A4 Word .docx; and Form อ.ส.4 — the Revenue Department's own form for paying stamp duty in cash, for share transfer instruments only, filled as an editable PDF; each build lives in `_build/` |
 | `corpus-tools/` | Corpus Tools — Contract Concordance (KWIC, clause library, collocations, wordlist) over a corpus built locally from your own contracts |
 | `knowledge-base/` | Knowledge Base — reference pages: the company registration document map (แผนที่เอกสารทะเบียนบริษัท), linking events, data items and DBD/company documents |
-| `utilities/` | Utilities — Thai line formatting, baht text, text sanitizer, subtitle converter, pro-rata allocation, rounding lab, percentages |
+| `utilities/` | Utilities — PDF organizer & search (merge, split, highlight, Thai-aware search; built from `_build/pdf-organizer/`), Thai line formatting, baht text, text sanitizer, subtitle converter, pro-rata allocation, rounding lab, percentages |
 | `tools/` | Local scripts — `srv-to-paragraphs`, and `contract-corpus` (the Python pipeline that builds the corpus file for Corpus Tools) |
 | `mcp-server/` | MCP server exposing the document generators as callable tools — the browser tools stay the source of truth and their templates are extracted from them by `scripts/extract-templates.mjs` |
 
