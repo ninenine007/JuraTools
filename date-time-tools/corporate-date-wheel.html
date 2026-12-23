@@ -38,6 +38,7 @@
     .cell path { stroke: #31516a; stroke-width: .8; }
     .cell.dim { opacity: .32; }
     .cell.pick { cursor: pointer; }
+    #disc .off { opacity: .22; pointer-events: none; }
     #disc { cursor: grab; touch-action: none; transition: transform .16s ease-out; }
     #disc.drag { cursor: grabbing; transition: none; }
     #disc:focus { outline: none; }
@@ -83,7 +84,7 @@
 
   <main>
     <h1>Corporate Date Wheel</h1>
-    <p class="th">จานหมุนวันประชุมผู้ถือหุ้น หมุนลูกศร M ไปที่วันประชุม แล้วอ่าน S, O และ F</p>
+    <p class="th">จานหมุนวันประชุมผู้ถือหุ้น ลากลูกศรไปที่วันที่ทราบ แล้วอ่านวันอื่น</p>
 
     <div class="cols">
       <div>
@@ -161,15 +162,17 @@
       var o = offsets(n), back = Math.max(15, -o.O, -o.S), fwd = Math.max(15, n.F);
       return { back: back, fwd: fwd, step: 360 / (back + 31 + fwd + 3) };
     }
-    // Which ring and printed number a marker lands on. slot 1 = the 1st of the meeting's month.
-    function landing(meeting, off) {
-      var p = parts(meeting), len = monthLen(p.y, p.m), slot = p.d + off;
-      if (slot >= 1) return { ring: len, slot: slot, num: slot > len ? slot - len : slot };
-      var prev = parts(meeting - p.d).d;
-      return { ring: prev, slot: slot, num: prev + slot };
+    // Day before the 1st of the month holding `ed`, so that date - base = its slot on the disc.
+    function monthBase(ed) { return ed - parts(ed).d; }
+    // Which ring and printed number a date sits on while the disc shows the month after `base`.
+    // null = off the printed scale. slot 1 = the 1st of the shown month.
+    function landing(base, ed, L) {
+      var p = parts(base + 1), len = monthLen(p.y, p.m), prev = parts(base).d, slot = ed - base;
+      if (slot <= -L.back || slot > 31 + L.fwd) return null;
+      return slot < 1 ? { ring: prev, slot: slot, num: prev + slot } : { ring: len, slot: slot, num: slot > len ? slot - len : slot };
     }
     root.DateWheelCore = { DEFAULTS: DEFAULTS, LIMITS: LIMITS, day: day, parts: parts, monthLen: monthLen, iso: iso, parse: parse,
-      offsets: offsets, read: read, meetingFrom: meetingFrom, shiftMonth: shiftMonth, layout: layout, landing: landing };
+      offsets: offsets, read: read, meetingFrom: meetingFrom, shiftMonth: shiftMonth, layout: layout, monthBase: monthBase, landing: landing };
   })(window);
   </script>
 
@@ -180,9 +183,12 @@
     var MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
     var DAYS = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
     var COLOR = { M: '#122f45', S: '#ae3f27', O: '#8a4b08', F: '#00695c' };
+    var NAME = { M: 'วันประชุม (M)', S: 'ส่งหนังสือเชิญ มติพิเศษ (S)', O: 'ส่งหนังสือเชิญ มติทั่วไป (O)', F: 'วันครบกำหนดหลังประชุม (F)' };
     var KEYS = ['M', 'S', 'O', 'F'], RINGS = [28, 29, 30, 31], R0 = 212, RW = 35;
     var MIN = C.day(1900, 3, 1), MAX = C.day(2199, 10, 31);
-    var S = { m: today(), n: { O: 7, S: 14, F: 14 } }, L, cells;
+    // key = the arrow last set; it sits on a blue number. base = the month shown (day before its 1st).
+    var S = { m: today(), n: { O: 7, S: 14, F: 14 }, key: 'M', base: 0 }, L, cells;
+    S.base = C.monthBase(S.m);
 
     function today() { var t = new Date(); return C.day(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
     function full(ed) { var p = C.parts(ed); return DAYS[p.w] + ' ' + p.d + ' ' + MONTHS[p.m - 1] + ' ' + (p.y + 543); }
@@ -220,7 +226,7 @@
       var close = Math.abs(o.O - o.S) * L.step < 16;
       ['F', 'S', 'O', 'M'].forEach(function (k) {
         var drop = k === 'O' && close ? 62 : 0;
-        h += '<g transform="rotate(' + (o[k] * L.step).toFixed(3) + ')" fill="' + COLOR[k] + '"><path d="M0 -207L18 -173H-18Z"/>' +
+        h += '<g data-k="' + k + '" transform="rotate(' + (o[k] * L.step).toFixed(3) + ')" fill="' + COLOR[k] + '"><rect x="-26" y="-206" width="52" height="' + (94 + drop) + '" fill="transparent"/><path d="M0 -207L18 -173H-18Z"/>' +
           '<text y="' + (-154 + drop) + '" font-size="29">' + k + '</text><text y="' + (-127 + drop) + '" font-size="17">' + signed(o[k]) + '</text></g>';
       });
       $('disc').innerHTML = h;
@@ -238,11 +244,12 @@
     function rebuild() { L = C.layout(S.n); drawBase(); drawDisc(); paint(); }
 
     function paint() {
-      var p = C.parts(S.m), len = C.monthLen(p.y, p.m), prevLen = C.parts(S.m - p.d).d;
+      var p = C.parts(S.base + 1), len = C.monthLen(p.y, p.m), prevLen = C.parts(S.base).d;
       var o = C.offsets(S.n), r = C.read(S.m, S.n), hit = {};
       KEYS.forEach(function (k) {
-        var at = C.landing(S.m, o[k]);
-        hit[at.ring + ':' + at.slot] = COLOR[k];
+        var at = C.landing(S.base, r[k], L);
+        if (at) hit[at.ring + ':' + at.slot] = COLOR[k];
+        $('disc').querySelector('[data-k=' + k + ']').classList.toggle('off', !at);
         $('t' + k).textContent = full(r[k]);
         $('o' + k).textContent = k === 'M' ? '' : signed(o[k]);
         if (document.activeElement !== $('d' + k)) $('d' + k).value = C.iso(r[k]);
@@ -255,15 +262,24 @@
         c.lastChild.setAttribute('fill', on ? '#fff' : d.ink);
       });
       var disc = $('disc');
-      disc.style.transform = 'rotate(' + ang(p.d) + 'deg)';
-      disc.setAttribute('aria-valuemax', len);
-      disc.setAttribute('aria-valuenow', p.d);
-      disc.setAttribute('aria-valuetext', full(S.m));
+      disc.style.transform = 'rotate(' + ang(S.m - S.base) + 'deg)';
+      var kd = C.parts(r[S.key]);
+      disc.setAttribute('aria-label', NAME[S.key]);
+      disc.setAttribute('aria-valuemax', C.monthLen(kd.y, kd.m));
+      disc.setAttribute('aria-valuenow', kd.d);
+      disc.setAttribute('aria-valuetext', full(r[S.key]));
       $('month').textContent = MONTHS[p.m - 1] + ' ' + (p.y + 543);
     }
 
-    function go(ed) { S.m = Math.min(MAX, Math.max(MIN, ed)); $('msg').textContent = ''; paint(); }
-    function setDay(d) { var p = C.parts(S.m); go(C.day(p.y, p.m, Math.min(C.monthLen(p.y, p.m), Math.max(1, d)))); }
+    function known() { return C.read(S.m, S.n)[S.key]; }
+    // Put arrow `key` on date `ed`. `hold` keeps the shown month still while the disc is being dragged.
+    function put(key, ed, hold) {
+      S.key = key;
+      S.m = Math.min(MAX, Math.max(MIN, C.meetingFrom(key, ed, S.n)));
+      if (!hold) S.base = C.monthBase(known());
+      $('msg').textContent = '';
+      paint();
+    }
 
     drawReads();
     rebuild();
@@ -276,7 +292,8 @@
     }
     disc.addEventListener('pointerdown', function (e) {
       if (e.button) return;
-      drag = { id: e.pointerId, last: pointerDeg(e), turn: 0, from: C.parts(S.m).d };
+      var g = e.target.closest('[data-k]'), key = g ? g.dataset.k : S.key;
+      drag = { id: e.pointerId, last: pointerDeg(e), turn: 0, key: key, from: C.read(S.m, S.n)[key] - S.base, moved: false };
       disc.setPointerCapture(e.pointerId);
       disc.classList.add('drag');
     });
@@ -285,36 +302,45 @@
       var a = pointerDeg(e), d = a - drag.last;
       drag.turn += d > 180 ? d - 360 : d < -180 ? d + 360 : d;
       drag.last = a;
-      setDay(drag.from + Math.round(drag.turn / L.step));
+      var by = Math.round(drag.turn / L.step);
+      if (!by && !drag.moved) return;
+      drag.moved = true;
+      // The arrow may run onto last or next month's numbers; the disc turns to that month on release.
+      put(drag.key, S.base + Math.min(31 + L.fwd, Math.max(1 - L.back, drag.from + by)), true);
     });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) {
-      disc.addEventListener(t, function () { drag = null; disc.classList.remove('drag'); });
+      disc.addEventListener(t, function () {
+        var d = drag;
+        drag = null;
+        disc.classList.remove('drag');
+        if (d && d.moved) put(d.key, known());
+      });
     });
     disc.addEventListener('keydown', function (e) {
       var k = e.key;
-      if (k === 'ArrowRight' || k === 'ArrowUp') go(S.m + 1);
-      else if (k === 'ArrowLeft' || k === 'ArrowDown') go(S.m - 1);
-      else if (k === 'PageUp') go(C.shiftMonth(S.m, 1));
-      else if (k === 'PageDown') go(C.shiftMonth(S.m, -1));
-      else if (k === 'Home') setDay(1);
-      else if (k === 'End') setDay(31);
+      if (k === 'ArrowRight' || k === 'ArrowUp') put(S.key, known() + 1);
+      else if (k === 'ArrowLeft' || k === 'ArrowDown') put(S.key, known() - 1);
+      else if (k === 'PageUp') put(S.key, C.shiftMonth(known(), 1));
+      else if (k === 'PageDown') put(S.key, C.shiftMonth(known(), -1));
+      else if (k === 'Home') put(S.key, S.base + 1);
+      else if (k === 'End') put(S.key, C.monthBase(C.shiftMonth(S.base + 1, 1)));
       else return;
       e.preventDefault();
     });
     $('base').addEventListener('click', function (e) {
       var c = e.target.closest('.pick');
-      if (c) setDay(+c.dataset.slot);
+      if (c && +c.dataset.slot <= C.monthBase(C.shiftMonth(S.base + 1, 1)) - S.base) put('M', S.base + +c.dataset.slot);
     });
 
-    $('prev').addEventListener('click', function () { go(C.shiftMonth(S.m, -1)); });
-    $('next').addEventListener('click', function () { go(C.shiftMonth(S.m, 1)); });
-    $('today').addEventListener('click', function () { go(today()); });
+    $('prev').addEventListener('click', function () { put(S.key, C.shiftMonth(known(), -1)); });
+    $('next').addEventListener('click', function () { put(S.key, C.shiftMonth(known(), 1)); });
+    $('today').addEventListener('click', function () { put('M', today()); });
 
     // ── Any of the four dates can be the known one ──
     $('reads').addEventListener('change', function (e) {
       var k = e.target.id.slice(1), ed = C.parse(e.target.value), m = ed === null ? null : C.meetingFrom(k, ed, S.n);
       if (m === null || m < MIN || m > MAX) $('msg').textContent = 'วันที่ไม่ถูกต้อง กรอกปีเป็น ค.ศ. ระหว่าง 1900 ถึง 2199';
-      else go(m);
+      else put('M', m);
     });
     $('reads').addEventListener('focusout', function () { setTimeout(paint, 0); });
 
@@ -330,10 +356,11 @@
         if (k === 'F' && v > C.DEFAULTS.F) notes.push('F เกิน ' + C.DEFAULTS.F + ' วัน');
       });
       $('warn').textContent = bad.concat(notes).join(' · ');
+      S.key = 'M'; S.base = C.monthBase(S.m);
       rebuild();
     }
     ['O', 'S', 'F'].forEach(function (k) { $('n' + k).addEventListener('input', readCounts); });
-    $('reset').addEventListener('click', function () { S.n = { O: 7, S: 14, F: 14 }; showCounts(); rebuild(); });
+    $('reset').addEventListener('click', function () { S.n = { O: 7, S: 14, F: 14 }; showCounts(); readCounts(); });
     showCounts();
   })();
   </script>
