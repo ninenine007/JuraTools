@@ -55,5 +55,19 @@ test('setting S on a blue number that puts the meeting in the next month', () =>
   assert.equal(C.iso(m), '2027-01-07');
   assert.equal(C.landing(base, s, L).num, 23);
   assert.equal(C.landing(base, m, L).num, 7);
-  assert.equal(C.landing(base, m + 14, L), null);
+  assert.equal(C.landing(base, m + 14, L).num, 21);
+});
+
+test('whichever arrow is set, all four point at their own date', () => {
+  for (const n of [N, C.LIMITS]) {
+    const L = C.layout(n);
+    for (let m = C.day(2027, 1, 1); m <= C.day(2028, 12, 31); m++) {
+      const r = C.read(m, n);
+      for (const key of ['M', 'S', 'O', 'F']) for (const k of ['M', 'S', 'O', 'F']) {
+        const at = C.landing(C.baseFor(key, m, n), r[k], L);
+        assert.ok(at, `${k} off the scale, ${key} set, meeting ${C.iso(m)}`);
+        assert.equal(at.num, C.parts(r[k]).d, `${k}, ${key} set, meeting ${C.iso(m)}`);
+      }
+    }
+  }
 });
