@@ -4,9 +4,11 @@
     python3 assemble.py            # → ../../pdf-organizer.html
 
 Inlines engine.js, app.js and the two vendored libraries — pdf.js 4.10.38
-legacy build (Apache-2.0: viewing, text) and pdf-lib 1.17.1 (MIT: writing) —
+legacy build (Apache-2.0: viewing, text) and pdf-lib 1.17.1 (MIT: writing) — and
+the Anuphan typeface (OFL, Thai and Latin subsets, base64),
 so the page works opened from disk, offline (House Style §1).
 """
+import base64
 import re
 import sys
 from pathlib import Path
@@ -36,5 +38,9 @@ for token, name in PARTS.items():
     if page.count(token) != 1:
         sys.exit(f"page.src.html must contain {token} exactly once")
     page = page.replace(token, js)
+for token, name in {"@FONT_THAI@": "anuphan-thai", "@FONT_LATIN@": "anuphan-latin"}.items():
+    if page.count(token) != 1:
+        sys.exit(f"page.src.html must contain {token} exactly once")
+    page = page.replace(token, base64.b64encode((HERE / f"vendor/{name}-wght-normal.woff2").read_bytes()).decode())
 DEST.write_text(page, encoding="utf-8")
 print(f"{DEST.name}: {DEST.stat().st_size:,} bytes")

@@ -28,6 +28,18 @@ test('Thai search ignores stray spaces, digit style, mark order and sara am spel
   assert.equal(found('ท\uF702\uF70A', 'ที่').length, 1);
 });
 
+test('marks the PDF reports as unknown match the query, but known ones must still agree', () => {
+  assert.equal(found('สัญญาเลขที\0 1', 'สัญญาเลขที่').length, 1);
+  assert.equal(found('น\0าท่วม', 'น้ำท่วม').length, 1);
+  assert.equal(found('ป\0\0 ', 'ปี่').length, 1);
+  assert.equal(found('\0\0', 'ฏุ').length, 1);
+  assert.equal(found('ท\u0E37\0', 'ที่').length, 0);
+  assert.equal(found('ที\0ดิน', 'ทีดิน').length, 0);
+  assert.equal(found('ที\0ดิน', 'ที่ดิน', true).length, 1);
+  assert.equal(found('a.b (c)', 'a.b (c)').length, 1);
+  assert.equal(E.textQuality('สัญญาเลขที\0 หนึ่ง'), 'partial');
+});
+
 test('tone marks count unless the switch is on', () => {
   assert.equal(found('หุนส่วน', 'หุ้นส่วน').length, 0);
   assert.deepEqual(found('หุนส่วน', 'หุ้นส่วน', true), ['หุนส่วน']);
@@ -53,13 +65,47 @@ test('page ranges: open ends and Thai digits work, bad input is refused', () => 
   assert.equal(E.formatRanges([1, 2, 3, 5]), '1–3, 5');
 });
 
-test('moving pages, also when the drop target is itself moving', () => {
-  const p = 'abcde'.split('').map((id) => ({ id }));
-  const go = (ids, before) => E.movePages(p, new Set(ids), before).map((x) => x.id).join('');
-  assert.equal(go(['a', 'c'], 'e'), 'bdace');
-  assert.equal(go(['e'], 'a'), 'eabcd');
-  assert.equal(go(['a'], null), 'bcdea');
-  assert.equal(go(['b', 'c'], 'c'), 'abcde');
+// Sets written as "a:12|b:34" — name:page ids.
+const mk = (t) => t.split('|').map((x) => { const [name, ids] = x.split(':'); return { id: 's' + name, name, pages: [...ids].map((id) => ({ id })) }; });
+const show = (sets) => sets.map((s) => s.name + ':' + s.pages.map((p) => p.id).join('')).join('|');
+const ids = (t) => new Set(t);
+let made = 0; const newId = () => 'n' + made++;
+
+test('moving pages within and between sets; an emptied set disappears', () => {
+  const s = mk('a:123|b:45');
+  assert.equal(show(E.movePages(s, ids('13'), 'sb', '5')), 'a:2|b:4135');
+  assert.equal(show(E.movePages(s, ids('12'), 'sa', '2')), 'a:123|b:45');
+  assert.equal(show(E.movePages(s, ids('45'), 'sa', '1')), 'a:45123');
+  assert.equal(show(E.movePages(s, ids('1'), 'sa', null)), 'a:231|b:45');
+  assert.equal(show(s), 'a:123|b:45', 'input untouched');
+});
+
+test('cutting names new sets, renames a set that already starts there, and joining undoes a cut', () => {
+  const s = mk('a:1234|a (2):5');
+  const cut = E.cutAt(s, new Map([['2', null], ['4', 'สัญญา'], ['1', 'ปก']]), newId);
+  assert.equal(show(cut), 'ปก:1|a (3):23|สัญญา:4|a (2):5');
+  assert.equal(new Set(cut.map((x) => x.id)).size, 4);
+  assert.equal(show(E.joinPrevious(cut, cut[1].id)), 'ปก:123|สัญญา:4|a (2):5');
+});
+
+test('reverse, interleave, insert and every-N', () => {
+  assert.equal(show(E.reversePages(mk('a:123|b:45'), ids('135'))), 'a:523|b:41');
+  assert.equal(E.interleave([1, 3, 5], [2, 4, 6], false).join(''), '123456');
+  assert.equal(E.interleave([1, 3, 5], [6, 4, 2], true).join(''), '123456');
+  assert.equal(E.interleave([1, 3, 5, 7], [2], false).join(''), '12357');
+  assert.equal(show(E.insertAfter(mk('a:12|b:3'), '1', [{ id: 'x' }])), 'a:1x2|b:3');
+  assert.deepEqual(E.everyN(mk('a:12345')[0].pages, 2), ['3', '5']);
+});
+
+test('splitting on a phrase: named after the line, and a repeated header cuts once', () => {
+  const text = { 1: 'ปก', 2: 'สัญญาเลขที่ ๑/๒๕๖๗\nก', 3: 'สัญญา เลขที่ 1/2567\nข', 4: 'สัญญาเลขที่ 2/2567', 5: 'ท้าย' };
+  const pages = mk('a:12345')[0].pages, run = (same) => [...E.textStarts(pages, (p) => text[p.id], 'สัญญาเลขที่', false, same)];
+  assert.deepEqual(run(true), [['2', 'สัญญาเลขที่ ๑/๒๕๖๗'], ['4', 'สัญญาเลขที่ 2/2567']]);
+  assert.deepEqual(run(false).map((x) => x[0]), ['2', '3', '4']);
+});
+
+test('file names sort the way people count, Thai digits included', () => {
+  assert.deepEqual(['ไฟล์ 10', 'ไฟล์ ๒', 'ไฟล์ 1', 'กข'].sort(E.compareNames), ['กข', 'ไฟล์ 1', 'ไฟล์ ๒', 'ไฟล์ 10']);
 });
 
 // ── PDF writing ─────────────────────────────────────────────
@@ -136,4 +182,28 @@ test('the zip has the right checksum and size', async () => {
   const z = Buffer.from(await E.zip([{ name: 'ก.pdf', bytes: new Uint8Array([1, 2]) }]).arrayBuffer());
   assert.equal(z.readUInt32LE(z.length - 22), 0x06054b50);
   assert.equal(z.readUInt32LE(z.readUInt32LE(z.length - 6)), 0x02014b50);
+});
+
+const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+test('bookmarks and the contents page point at the right pages', async () => {
+  const N = L.PDFName.of;
+  const r = await writer().build([pg(2), pg(0)], [], {
+    bookmarks: [{ title: 'สัญญา', at: 0 }, { title: 'ใบเสร็จ', at: 1 }],
+    contents: [{ png: PNG, w: 595, h: 842, links: [{ at: 1, rect: [1, 2, 3, 4] }] }]
+  });
+  const doc = await L.PDFDocument.load(r.bytes), ps = doc.getPages();
+  assert.deepEqual(ps.map((p) => p.getHeight()), [842, 403, 401]);
+  const first = doc.catalog.lookup(N('Outlines')).lookup(N('First')), next = first.lookup(N('Next'));
+  assert.equal(first.lookup(N('Title')).decodeText(), 'สัญญา');
+  assert.equal(first.lookup(N('Dest')).get(0).toString(), ps[1].ref.toString());
+  assert.equal(next.lookup(N('Dest')).get(0).toString(), ps[2].ref.toString());
+  assert.equal(ps[0].node.Annots().lookup(0).lookup(N('Dest')).get(0).toString(), ps[2].ref.toString());
+});
+
+test('a page used twice gets its highlight once on each copy', async () => {
+  const h = [{ file: 'f', idx: 0, color: [1, 1, 0], quads: [[1, 9, 5, 9, 1, 2, 5, 2]] }];
+  const doc = await L.PDFDocument.load((await writer().build([pg(0), pg(0)], h)).bytes);
+  for (const p of doc.getPages()) {
+    assert.equal(p.node.Annots().asArray().filter((_, i) => String(p.node.Annots().lookup(i).lookup(L.PDFName.of('Subtype'))) === '/Highlight').length, 1);
+  }
 });
