@@ -62,27 +62,52 @@ var PdfOrganizer = (function () {
     return { s: out.map(function (o) { return o.c; }).join(''), map: out.map(function (o) { return o.i; }) };
   }
 
+  /* PDFs made by Chrome (and others) give no character for shifted Thai marks and
+     for ญ ฐ ฎ ฏ in some positions: pdf.js reports U+0000 there. So a mark or one
+     of those letters in the query also accepts U+0000, never a different known
+     character. */
+  function pattern(q, ignoreTones) {
+    var gap = ignoreTones ? '\\0*' : '', src = '', i = 0;
+    while (i < q.length) {
+      var j = i;
+      while (j < q.length && MARK.test(q[j])) j++;
+      if (j > i) {
+        var run = q.slice(i, j);
+        // No longer than the query's own run: an extra mark is a different word.
+        src += '(?:' + run + '|(?=[' + run + ']*\\0)[' + run + '\\0]{1,' + run.length + '})' + gap;
+        i = j;
+      } else {
+        var c = q[i++];
+        src += (/[ญฐฎฏ]/.test(c) ? '(?:' + c + '|\\0)' : c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&')) + gap;
+      }
+    }
+    return new RegExp(src, 'g');
+  }
+
   /* All non-overlapping matches as [start, end) offsets into the original text. */
   function findAll(text, query, ignoreTones) {
     var opts = { strip: THAI_LETTER.test(query), ignoreTones: !!ignoreTones };
     var q = normalize(query, opts).s.trim();
     if (!q) return [];
-    var n = normalize(text, opts), hits = [], at = 0;
-    while ((at = n.s.indexOf(q, at)) >= 0) {
+    var n = normalize(text, opts), hits = [], re = pattern(q, ignoreTones), found;
+    while ((found = re.exec(n.s))) {
+      var at = found.index;
       var from = Infinity, to = -1;
-      for (var k = at; k < at + q.length; k++) {
+      for (var k = at; k < at + found[0].length; k++) {
         from = Math.min(from, n.map[k]); to = Math.max(to, n.map[k]);
       }
       to++;
-      while (to < text.length && MARK.test(text[to])) to++;
+      while (to < text.length && (MARK.test(text[to]) || text[to] === '\0')) to++;
       hits.push([from, to]);
-      at += q.length;
     }
     return hits;
   }
 
+  function readable(text) { return text.replace(/\0/g, ''); }
+
   /* 'none' = nothing to search (a scan or a blank page); 'garbled' = the PDF's
-     font gives the wrong characters, so a search cannot be trusted. */
+     font gives the wrong characters, so a search cannot be trusted;
+     'partial' = some Thai marks are missing, so near misses can match too. */
   function textQuality(text) {
     var t = text.replace(/\s/g, '');
     if (t.length < 10) return 'none';
@@ -91,7 +116,7 @@ var PdfOrganizer = (function () {
       var c = t.charCodeAt(i);
       if ((c >= 0xA1 && c <= 0xFB) || c === 0xFFFD || c < 32 || (c >= 0xE000 && c <= 0xF8FF && !PUA[c])) bad++;
     }
-    return bad / t.length > 0.3 ? 'garbled' : 'ok';
+    return bad / t.length > 0.3 ? 'garbled' : t.indexOf('\0') >= 0 && THAI_LETTER.test(t) ? 'partial' : 'ok';
   }
 
   // ── Page lists ──────────────────────────────────────────
@@ -102,13 +127,13 @@ var PdfOrganizer = (function () {
   /* "1-3, 5, 8-" → [[1,2,3],[5],[8,…,max]]. Throws a readable error. */
   function parseRanges(input, max) {
     var parts = toArabic(input).split(/[,;\n]+/).map(function (p) { return p.trim(); }).filter(Boolean);
-    if (!parts.length) throw new Error('Type page numbers, for example 1-3, 5, 8-');
+    if (!parts.length) throw new Error('พิมพ์เลขหน้า เช่น 1-3, 5, 8-');
     return parts.map(function (p) {
       var m = /^(\d+)(?:\s*([-\u2013\u2014])\s*(\d*))?$/.exec(p);
-      if (!m) throw new Error('\u201C' + p + '\u201D is not a page number or range.');
+      if (!m) throw new Error('\u201C' + p + '\u201D ไม่ใช่เลขหน้าหรือช่วงหน้า');
       var a = +m[1], b = m[2] ? (m[3] ? +m[3] : max) : a;
-      if (a < 1 || b > max || a > max) throw new Error('\u201C' + p + '\u201D is outside pages 1\u2013' + max + '.');
-      if (a > b) throw new Error('\u201C' + p + '\u201D runs backwards.');
+      if (a < 1 || b > max || a > max) throw new Error('\u201C' + p + '\u201D อยู่นอกหน้า 1\u2013' + max);
+      if (a > b) throw new Error('\u201C' + p + '\u201D เรียงจากมากไปน้อย');
       var r = [];
       for (var i = a; i <= b; i++) r.push(i);
       return r;
@@ -126,22 +151,112 @@ var PdfOrganizer = (function () {
     return out.join(', ');
   }
 
-  /* Move the pages in `ids` (a Set) so they sit before `beforeId` (null = end). */
-  function movePages(pages, ids, beforeId) {
-    var moving = pages.filter(function (p) { return ids.has(p.id); });
-    var at = beforeId == null ? pages.length : pages.findIndex(function (p) { return p.id === beforeId; });
-    var rest = function (list) { return list.filter(function (p) { return !ids.has(p.id); }); };
-    return rest(pages.slice(0, at)).concat(moving, rest(pages.slice(at)));
+  // ── Sets: [{id, name, pages: [page]}] ───────────────────
+  // Every function returns new sets and leaves its input alone.
+  function flat(sets) { return [].concat.apply([], sets.map(function (s) { return s.pages; })); }
+  function withPages(s, pages) { return Object.assign({}, s, { pages: pages }); }
+  function mapPages(sets, fn) { return sets.map(function (s) { return withPages(s, fn(s.pages)); }).filter(function (s) { return s.pages.length; }); }
+
+  function uniqueName(name, used) {
+    if (!used.has(name)) return name;
+    var base = name.replace(/ \(\d+\)$/, ''), n = 2;
+    while (used.has(base + ' (' + n + ')')) n++;
+    return base + ' (' + n + ')';
   }
 
-  function chunk(list, n) {
-    var out = [];
-    for (var i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  /* Move pages (a Set of ids) into a set, before `beforeId` or at its end. */
+  function movePages(sets, ids, setId, beforeId) {
+    var moving = flat(sets).filter(function (p) { return ids.has(p.id); });
+    return sets.map(function (s) {
+      var stay = function (list) { return list.filter(function (p) { return !ids.has(p.id); }); };
+      if (s.id !== setId) return withPages(s, stay(s.pages));
+      var at = beforeId == null ? -1 : s.pages.findIndex(function (p) { return p.id === beforeId; });
+      if (at < 0) at = s.pages.length;
+      return withPages(s, stay(s.pages.slice(0, at)).concat(moving, stay(s.pages.slice(at))));
+    }).filter(function (s) { return s.pages.length; });
+  }
+
+  function insertAfter(sets, pageId, pages) {
+    return mapPages(sets, function (list) {
+      var i = list.findIndex(function (p) { return p.id === pageId; });
+      return i < 0 ? list : list.slice(0, i + 1).concat(pages, list.slice(i + 1));
+    });
+  }
+
+  /* Start a new set at each page in `starts` (Map of page id → name, or null
+     for an automatic name). A page that already starts a set only renames it. */
+  function cutAt(sets, starts, newId) {
+    var used = new Set(sets.map(function (s) { return s.name; })), out = [];
+    sets.forEach(function (s) {
+      var cur = withPages(s, []);
+      out.push(cur);
+      s.pages.forEach(function (p, i) {
+        if (starts.has(p.id)) {
+          var name = starts.get(p.id);
+          if (i > 0) { cur = { id: newId(), name: uniqueName(name || s.name, used), pages: [] }; out.push(cur); }
+          else if (name && name !== s.name) cur.name = uniqueName(name, used);
+          used.add(cur.name);
+        }
+        cur.pages.push(p);
+      });
+    });
     return out;
   }
 
+  function joinPrevious(sets, id) {
+    var out = [];
+    sets.forEach(function (s) {
+      if (s.id === id && out.length) out.push(withPages(out[out.length - 1], out.pop().pages.concat(s.pages)));
+      else out.push(s);
+    });
+    return out;
+  }
+
+  /* The chosen pages swap places among themselves, last to first. */
+  function reversePages(sets, ids) {
+    var back = flat(sets).filter(function (p) { return ids.has(p.id); });
+    return mapPages(sets, function (list) { return list.map(function (p) { return ids.has(p.id) ? back.pop() : p; }); });
+  }
+
+  /* Fronts 1,3,5 + backs 2,4,6 → 1…6. A stack turned over and scanned has its
+     backs last to first. Leftover pages of the longer pile go to the end. */
+  function interleave(fronts, backs, backsReversed) {
+    var b = backsReversed ? backs.slice().reverse() : backs, out = [];
+    for (var i = 0; i < Math.max(fronts.length, b.length); i++) {
+      if (fronts[i]) out.push(fronts[i]);
+      if (b[i]) out.push(b[i]);
+    }
+    return out;
+  }
+
+  function everyN(pages, n) {
+    return pages.filter(function (p, i) { return i > 0 && i % n === 0; }).map(function (p) { return p.id; });
+  }
+
+  /* Pages that start a new set because the phrase is on them. textOf(page) →
+     text. With `skipSame`, a page whose found line equals the last one found is
+     a continuation: a contract number in every page header cuts once. */
+  function textStarts(pages, textOf, query, ignoreTones, skipSame) {
+    var starts = new Map(), last = null;
+    pages.forEach(function (p) {
+      var text = textOf(p), m = findAll(text, query, ignoreTones)[0];
+      if (!m) return;
+      var end = text.indexOf('\n', m[1]);
+      // The phrase as typed: the PDF's own copy may lack marks.
+      var label = readable(query.trim() + text.slice(m[1], end < 0 ? undefined : end)).replace(/\s+/g, ' ').trim().slice(0, 60);
+      var key = normalize(label, { strip: true }).s;
+      if (skipSame && key === last) return;
+      last = key;
+      starts.set(p.id, label);
+    });
+    return starts;
+  }
+
+  var collator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+  function compareNames(a, b) { return collator.compare(toArabic(a), toArabic(b)); }
+
   function safeName(s) {
-    return s.replace(/\.pdf$/i, '').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'document';
+    return s.replace(/\.pdf$/i, '').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'เอกสาร';
   }
 
   // ── ZIP (stored, UTF-8 names) ───────────────────────────
@@ -193,19 +308,21 @@ var PdfOrganizer = (function () {
   // ── PDF writing ─────────────────────────────────────────
   /* `readFile(fileId)` → Promise<{name, bytes, numPages}>. The writer caches each
      parsed source, so a split into many files parses it once.
-     build(pages, highlights) → {bytes, droppedLinks}
+     build(pages, highlights, extra) → {bytes, droppedLinks, inPlace}
        pages:      [{file, idx, rot} | {file: null, w, h, rot}]
        highlights: [{file, idx, color: [r,g,b], quads: [[x1,y1,…x4,y4]]}]
-                   corners in PDF space, order TL TR BL BR. */
+                   corners in PDF space, order TL TR BL BR.
+       extra:      {bookmarks: [{title, at}],       at = index into pages
+                    contents: [{png, w, h, links: [{rect, at}]}]}  goes first */
   function createWriter(L, readFile) {
     var N = L.PDFName.of, cache = {};
 
     async function parse(id) {
       var f = await readFile(id), doc;
       try { doc = await L.PDFDocument.load(f.bytes, { updateMetadata: false }); }
-      catch (e) { throw new Error('\u201C' + f.name + '\u201D could not be read for saving: ' + e.message); }
+      catch (e) { throw new Error('อ่าน \u201C' + f.name + '\u201D เพื่อบันทึกไม่ได้: ' + e.message); }
       if (doc.getPageCount() !== f.numPages) {
-        throw new Error('\u201C' + f.name + '\u201D is damaged: its pages are counted differently when saving. Nothing was saved.');
+        throw new Error('\u201C' + f.name + '\u201D เสียหาย จำนวนหน้าที่นับได้ตอนบันทึกไม่ตรงกับตอนเปิด');
       }
       return doc;
     }
@@ -301,11 +418,26 @@ var PdfOrganizer = (function () {
       highlights.forEach(function (h) { if (h.file === p.file && h.idx === p.idx) addHighlight(doc, page, h); });
     }
 
-    async function build(pages, highlights) {
+    function addBookmarks(doc, items) {
+      var ctx = doc.context, root = ctx.nextRef(), refs = items.map(function () { return ctx.nextRef(); });
+      items.forEach(function (b, i) {
+        var d = ctx.obj({ Parent: root, Dest: [b.page.ref, 'XYZ', null, null, null] });
+        d.set(N('Title'), L.PDFHexString.fromText(b.title));
+        if (i) d.set(N('Prev'), refs[i - 1]);
+        if (refs[i + 1]) d.set(N('Next'), refs[i + 1]);
+        ctx.assign(refs[i], d);
+      });
+      ctx.assign(root, ctx.obj({ Type: 'Outlines', First: refs[0], Last: refs[refs.length - 1], Count: refs.length }));
+      doc.catalog.set(N('Outlines'), root);
+      doc.catalog.set(N('PageMode'), N('UseOutlines'));
+    }
+
+    async function build(pages, highlights, extra) {
+      var bookmarks = (extra && extra.bookmarks) || [], contents = (extra && extra.contents) || [];
       // One whole file in its own order: edit it in place, so its bookmarks,
       // links and form fields all survive.
       var first = pages[0] && pages[0].file;
-      if (first && pages.every(function (p, i) { return p.file === first && p.idx === i; })) {
+      if (first && !contents.length && bookmarks.length < 2 && pages.every(function (p, i) { return p.file === first && p.idx === i; })) {
         var info = await readFile(first);
         if (info.numPages === pages.length) {
           var whole = await parse(first);
@@ -319,7 +451,7 @@ var PdfOrganizer = (function () {
       for (var id of Object.keys(groups)) {
         var src = await source(id), byIdx = {};
         var copies = await out.copyPages(src.doc, groups[id].map(function (g) { return g.idx; }));
-        copies.forEach(function (c, k) { made[groups[id][k].at] = c; byIdx[groups[id][k].idx] = c; });
+        copies.forEach(function (c, k) { made[groups[id][k].at] = c; byIdx[groups[id][k].idx] = byIdx[groups[id][k].idx] || c; });
         copies.forEach(function (c, k) {
           var links = src.links[groups[id][k].idx];
           if (!links.length) return;
@@ -331,10 +463,28 @@ var PdfOrganizer = (function () {
           });
         });
       }
+      var sheets = [], placed = [];
+      for (i = 0; i < contents.length; i++) {
+        var sheet = out.addPage([contents[i].w, contents[i].h]);
+        sheet.drawImage(await out.embedPng(contents[i].png), { x: 0, y: 0, width: contents[i].w, height: contents[i].h });
+        sheets.push(sheet);
+      }
       for (i = 0; i < pages.length; i++) {
         var page = made[i] ? out.addPage(made[i]) : out.addPage([pages[i].w, pages[i].h]);
+        // A page used twice shares its annotation list; give each its own.
+        var own = made[i] && page.node.lookup(N('Annots'));
+        if (own instanceof L.PDFArray) page.node.set(N('Annots'), out.context.obj(own.asArray().slice()));
         finish(out, page, pages[i], highlights);
+        placed.push(page);
       }
+      contents.forEach(function (c, k) {
+        c.links.forEach(function (l) {
+          sheets[k].node.addAnnot(out.context.register(out.context.obj({
+            Type: 'Annot', Subtype: 'Link', Rect: l.rect, Border: [0, 0, 0], Dest: [placed[l.at].ref, 'XYZ', null, null, null]
+          })));
+        });
+      });
+      if (bookmarks.length) addBookmarks(out, bookmarks.map(function (b) { return { title: b.title, page: placed[b.at] }; }));
       return { bytes: await out.save({ updateFieldAppearances: false }), droppedLinks: dropped, inPlace: false };
     }
 
@@ -342,8 +492,11 @@ var PdfOrganizer = (function () {
   }
 
   return {
-    normalize: normalize, findAll: findAll, textQuality: textQuality,
-    parseRanges: parseRanges, formatRanges: formatRanges, movePages: movePages,
-    chunk: chunk, safeName: safeName, crc32: crc32, zip: zip, createWriter: createWriter
+    normalize: normalize, findAll: findAll, readable: readable, textQuality: textQuality,
+    parseRanges: parseRanges, formatRanges: formatRanges,
+    flat: flat, mapPages: mapPages, uniqueName: uniqueName, movePages: movePages, insertAfter: insertAfter,
+    cutAt: cutAt, joinPrevious: joinPrevious, reversePages: reversePages, interleave: interleave,
+    everyN: everyN, textStarts: textStarts, compareNames: compareNames,
+    safeName: safeName, crc32: crc32, zip: zip, createWriter: createWriter
   };
 })();
