@@ -124,11 +124,11 @@ body:not(.has-files) .app{display:none;}
 #tabs img{display:block;width:100%;max-height:104px;object-fit:cover;object-position:top;border-radius:5px;opacity:.6;margin-bottom:5px;border:2px solid transparent;}
 #tabs button:hover img{opacity:.9;} #tabs .on{color:#fff;font-weight:600;} #tabs .on img{opacity:1;border-color:var(--cut);}
 #tabs small{font-size:13px;font-weight:400;color:var(--on2);}
-.bed{padding:14px 22px 16px;display:grid;grid-template-columns:minmax(0,max-content);justify-content:center;overflow:hidden;}
+.bed{padding:14px 22px 16px;display:grid;grid-template-columns:minmax(0,max-content);justify-content:center;align-content:start;overflow:hidden;}
 .pg-hd{display:flex;gap:14px;font-size:13px;color:var(--on2);margin:0 0 8px 26px;} .pg-hd b{color:var(--on);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .pg-hd span{margin-left:auto;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.rule{display:grid;grid-template-columns:26px auto;grid-template-rows:22px auto;}
+.rule{display:grid;align-items:start;grid-template-columns:26px auto;grid-template-rows:22px auto;}
 .rx,.ry{position:relative;overflow:hidden;color:var(--on2);font-size:11px;line-height:1;font-variant-numeric:tabular-nums;}
-.rx{grid-column:2;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 100%/calc(var(--mm)*10) 5px repeat-x,linear-gradient(90deg,currentColor 1px,transparent 1px) 0 100%/calc(var(--mm)*50) 11px repeat-x;}
+.rx{grid-column:2;height:22px;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 100%/calc(var(--mm)*10) 5px repeat-x,linear-gradient(90deg,currentColor 1px,transparent 1px) 0 100%/calc(var(--mm)*50) 11px repeat-x;}
 .ry{grid-column:1;background:linear-gradient(currentColor 1px,transparent 1px) 100% 0/5px calc(var(--mm)*10) repeat-y,linear-gradient(currentColor 1px,transparent 1px) 100% 0/11px calc(var(--mm)*50) repeat-y;}
 .rx i,.ry i{position:absolute;font-style:normal;} .rx i{top:3px;margin-left:5px;} .ry i{left:2px;margin-top:5px;writing-mode:vertical-rl;}
 #view{position:relative;background:#fff;line-height:0;box-shadow:0 14px 34px rgba(0,0,0,.42),0 0 0 1px rgba(201,243,234,.35);}
@@ -229,7 +229,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       <h2 id="dropTitle">วางไฟล์สแกนลงบนกระจก</h2>
       <p>PDF, JPG หรือ PNG หลายไฟล์พร้อมกันได้</p>
       <span class="btn"><svg class="ic"><use href="#i-plus"/></svg>เลือกไฟล์</span>
-      <small>สแกนสี 300 dpi ขึ้นไป วางแต่ละชิ้นห่างกันราว 1 ซม. กระดาษขาวหรือบัตร ให้สแกนแบบเปิดฝา ขอบจะชัดที่สุด</small>
+      <small>สแกนสี 300 dpi ขึ้นไป วางแต่ละชิ้นห่างกันราว 1 ซม. และไม่ชิดขอบกระจก จะปิดฝา เปิดฝา หรือรองด้วยกระดาษสีเข้มก็ได้</small>
     </div>
     <svg class="art" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>

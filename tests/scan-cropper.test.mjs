@@ -13,13 +13,13 @@ const E = createRequire(import.meta.url)(at(dir + 'scan-engine.js').pathname);
 
 // A drawn page, w × h mm. Pieces: { cx, cy, w, h, deg, rgb, lines } in mm; `lines` prints rows on white.
 function scan(w, h, bg, pieces) {
-  const W = w * E.PX, H = h * E.PX, data = new Uint8ClampedArray(W * H * 4);
+  const ground = Array.isArray(bg) ? bg : [bg, bg, bg], W = w * E.PX, H = h * E.PX, data = new Uint8ClampedArray(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let c = [bg, bg, bg];
+    let c = ground;
     for (const p of pieces) {
       const a = (p.deg || 0) * Math.PI / 180, dx = (x + .5) / E.PX - p.cx, dy = (y + .5) / E.PX - p.cy;
       const u = dx * Math.cos(a) + dy * Math.sin(a) + p.w / 2, v = -dx * Math.sin(a) + dy * Math.cos(a) + p.h / 2;
-      if (u >= 0 && v >= 0 && u < p.w && v < p.h) c = p.lines && v % 3 > 1.6 && v < p.h - 1.6 ? [bg, bg, bg] : p.rgb;
+      if (u >= 0 && v >= 0 && u < p.w && v < p.h) c = p.lines && v % 3 > 1.6 && v < p.h - 1.6 ? ground : p.rgb;
     }
     data.set([...c, 255], (y * W + x) * 4);
   }
@@ -40,6 +40,24 @@ test('tilted pieces are found lid up and lid down, in reading order', () => {
     r.quads.forEach((q, i) => near(q, p[i]));
     assert.deepEqual(r.quads.map(E.isCard), [true, false, false]);
   }
+});
+
+test('a sheet of coloured paper laid over the pieces is background too', () => {
+  const p = [{ cx: 60, cy: 45, w: 85.6, h: 54, deg: 6, rgb: [245, 245, 245] }, { cx: 150, cy: 60, w: 60, h: 80, deg: -3, rgb: [45, 55, 55] }];
+  const r = E.find(scan(210, 120, [60, 72, 120], p));
+  assert.equal(r.kind, 'colour'); assert.equal(r.quads.length, 2); r.quads.forEach((q, i) => near(q, p[i]));
+});
+
+test('white paper on a white lid is found by the hairline of shadow round it', () => {
+  const edge = { cx: 70, cy: 60, w: 90, h: 55, deg: 2, rgb: [238, 240, 240] }, paper = { ...edge, w: 89.2, h: 54.2, rgb: [253, 253, 253] };
+  const print = { ...edge, cx: 60, cy: 62, w: 40, h: 20, rgb: [40, 40, 40], lines: true };
+  const r = E.find(scan(150, 120, 253, [edge, paper, print]));
+  assert.equal(r.quads.length, 1); near(r.quads[0], edge, 1.5);
+});
+
+test('solid pieces laid neatly in a row come apart', () => {
+  const p = [35, 86.2, 137.4].map((cx) => ({ cx, cy: 50, w: 50, h: 60, rgb: [190, 60, 60] }));
+  for (const bg of [8, 253]) { const r = E.find(scan(175, 100, bg, p)); assert.equal(r.quads.length, 3); r.quads.forEach((q, i) => near(q, p[i])); }
 });
 
 test('two printed slips 1 mm apart are cut, and rows of print are not', () => {

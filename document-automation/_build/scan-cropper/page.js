@@ -197,7 +197,7 @@
   }
   function detect(pg) {
     return needWork(pg).then(function () { return ask({ cmd: 'find', gap: pg.gap }); }).then(function (r) {
-      pg.dark = r.dark; return previews(r.quads.map(function (q) { return make(pg, q); }));
+      pg.kind = r.kind; return previews(r.quads.map(function (q) { return make(pg, q); }));
     }).then(function (l) { setPage(pg, l); });
   }
 
@@ -284,8 +284,9 @@
     if (mode === 'draw') tips.push('ลากกรอบคลุมชิ้นงานหนึ่งชิ้น กรอบเดิมที่อยู่ข้างในจะถูกแทนที่');
     if (!ofPage(pg.id).length) tips.push('ไม่พบชิ้นงานในหน้านี้ ใช้ “วาดกรอบเอง”');
     if (!pg.known) tips.push('ไฟล์ภาพนี้ไม่ได้บอก dpi ขนาดเป็นมิลลิเมตรจึงเป็นค่าประมาณที่ 300 dpi ถ้าเป็นบัตร ให้ติ๊ก “บัตร” เพื่อใช้ขนาดจริง');
-    if (!pg.dark) tips.push('พื้นหลังสีขาว: ระบบเห็นสิ่งพิมพ์ แต่อาจไม่เห็นขอบกระดาษขาว ถ้าต้องการขอบกระดาษจริง ให้สแกนแบบเปิดฝา');
-    else tips.push('พื้นหลังสีดำ: ของสีดำอาจกลืนกับพื้น ตรวจกรอบให้ครบ');
+    if (pg.kind === 'white') tips.push('พื้นหลังสีขาว: กระดาษขาวหาจากเงาบาง ๆ ที่ขอบ ถ้ากรอบชิดข้อความแทนขอบกระดาษ ให้วาดกรอบเอง หรือสแกนใหม่แบบเปิดฝา');
+    if (pg.kind === 'dark') tips.push('พื้นหลังสีดำ: ของสีดำอาจกลืนกับพื้น และแสงรั่วที่ขอบกระจกอาจทำให้ชิ้นใกล้ขอบติดกัน ตรวจกรอบให้ครบ');
+    if (pg.kind === 'colour') tips.push('พื้นหลังสี: ใช้กระดาษรองสีเดียวให้เต็มกระจกจะแม่นที่สุด');
     $('pgTip').innerHTML = tips.map(esc).join('<br>');
   }
   function paintList() {
