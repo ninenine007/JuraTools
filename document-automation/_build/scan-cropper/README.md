@@ -41,7 +41,7 @@ expect less on others.
 | Pages | Right |
 |---|---|
 | Receipts, lid down (4) | 25 of 25 |
-| Name cards and postal forms, lid down (4) | 25 of 25, 19 of them white cards or a white A5 on the white lid |
+| Name cards, postal forms, a ruler and a white A5, lid down (5) | 31 of 31, 20 of them white paper on the white lid |
 | ID-size plastic cards on white, black and navy (3) | 9 of 9, each within 0.5 mm of 85.6 × 54 mm |
 | ID photographs, lid down and up (2) | 28 of 28; a white border may be left out with the lid down |
 | A5 sheet or note, lid down and up (7) | 7 of 7, also with the lid half open |
