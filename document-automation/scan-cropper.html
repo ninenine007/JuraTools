@@ -393,6 +393,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   var DPI = PX * 25.4;           // 127
   var MIN_SIDE = 9;              // mm: anything thinner is dust, a shadow or a stray line
   var SCRAP = 4;                 // mm: the least that may be cut off, such as the corner of a neighbour
+  var SHEETS = [[297, 210], [250, 176], [210, 148], [148, 105], [90, 55], [90, 54], [76, 76]];
   var SOLID = 0.8;               // share of its rectangle that a solid piece covers
   var CARD = [85.6, 54];         // ISO/IEC 7810 ID-1
 
@@ -453,8 +454,9 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   // of an open one, or a sheet of coloured paper laid over the pieces. A sheet that does not
   // reach every side leaves two or three such colours.
   function grounds(img) {
-    var w = img.width, h = img.height, d = img.data, k = Math.round(1.5 * PX), px = [], out = [];
+    var w = img.width, h = img.height, d = img.data, e = Math.round(2 * PX), k = Math.round(4 * PX), px = [], out = [];   // 2 to 4 mm in: some scans have a blank margin
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      if (x < e || y < e || x >= w - e || y >= h - e) continue;
       if (x >= k && y >= k && x < w - k && y < h - k) { x = w - k - 1; continue; }
       var i = (y * w + x) * 4; px.push([d[i], d[i + 1], d[i + 2]]);
     }
@@ -489,7 +491,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       for (i = 0; i < n; i++) for (c = 0; c < 3; c++) hist[c][d[i * 4 + c]]++;
       var bg = hist.map(function (H) { var b = 200; for (var j = 200; j < 256; j++) if (H[j] >= H[b]) b = j; return b; });
       for (i = 0; i < n; i++) v[i] = Math.max(bg[0] - d[i * 4], bg[1] - d[i * 4 + 1], bg[2] - d[i * 4 + 2], 0);
-      v = boxBlur(v, w, h, 1); M.ink = over(v, 12); M.strong = over(v, 30); M.hair = hairlines(img, M.ink);
+      v = boxBlur(v, w, h, 1); M.ink = over(v, 12); M.strong = over(v, 30); M.hair = hairlines(img);
       var rim = Math.round(1.2 * PX);              // the lid's own shadow round the glass
       for (i = 0; i < n; i++) if (i % w < rim || i % w >= w - rim || i < rim * w || i >= n - rim * w) M.ink[i] = M.strong[i] = 0;
       return M;
@@ -504,7 +506,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       for (i = 0; i < n; i++) if (L.lab[i] && rim[L.lab[i]]) ink[i] = 0;
     });
     M.ink = M.strong = ink;
-    if (G.some(function (g) { return Math.min.apply(0, g) > 235; })) M.hair = hairlines(img, ink);
+    if (G.some(function (g) { return Math.min.apply(0, g) > 235; })) M.hair = hairlines(img);
     return M;
   }
   // What rectangles are fitted to: pieces without their shadows, holes filled.
@@ -518,7 +520,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   // White paper on a white lid: its edge still throws a hairline of shadow, a few levels
   // darker than either side. Found as what a small closing fills in, and kept where it runs
   // on for 8 mm or more.
-  function hairlines(img, ink) {
+  function hairlines(img) {
     var w = img.width, h = img.height, d = img.data, n = w * h, g = new Float32Array(n), i, r = 3;
     for (i = 0; i < n; i++) g[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
     function run(a, max, across) {                 // running extreme over 2r+1
@@ -537,6 +539,83 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
     for (i = 0; i < n; i++) { var q = box[L.lab[i]]; m[i] = m[i] && q && Math.max(q[2] - q[0], q[3] - q[1]) >= 8 * PX ? 1 : 0; }
     for (i = 0, r = Math.round(1.5 * PX); i < n; i++) if (m[i] && (i % w < r || i % w >= w - r || i < r * w || i >= n - r * w)) m[i] = 0;   // the lid's own edge
     return m;
+  }
+
+  // Fainter still: a step in tone of two or three levels out of 255. Too little to see in
+  // one pixel, but it runs straight, so it
+  // is looked for as the average along 5 mm, every 5 degrees, at half the resolution. What
+  // is found is kept where it runs on for 14 mm or more.
+  function faint(img) {
+    var w = img.width >> 1, h = img.height >> 1, W = img.width, d = img.data, g = new Float32Array(w * h), x, y, i, a, p, s, F = 6;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      for (s = 0, i = 0; i < 4; i++) { p = ((2 * y + (i >> 1)) * W + 2 * x + (i & 1)) * 4; s += Math.min(d[p], d[p + 1], d[p + 2]); }
+      g[y * w + x] = Math.max(225, s / 4);         // print must not drown the edge beside it
+    }
+    var m = new Uint8Array(w * h), best = new Float32Array(w * h), dirs = [];
+    for (var o = 0; o < 2; o++) for (a = -45; a < 45; a += 5) {
+      // sm: mean along the line, then compared with its neighbours across
+      var t = Math.tan(a * Math.PI / 180), sh = [], sm = new Float32Array(w * h), st = o ? w : 1, c, my = F + 4, dir = dirs.length + 1;
+      for (i = -F; i <= F; i++) sh.push(o ? i + Math.round(i * t) * w : i * w + Math.round(i * t));
+      for (y = F; y < h - F; y++) for (x = F; x < w - F; x++) { p = y * w + x; for (s = 0, i = 0; i < sh.length; i++) s += g[p + sh[i]]; sm[p] = s / sh.length; }
+      for (y = my; y < h - my; y++) for (x = my; x < w - my; x++) {
+        p = y * w + x; c = sm[p]; var l = (sm[p - 2 * st] + sm[p - 3 * st]) / 2, u = (sm[p + 2 * st] + sm[p + 3 * st]) / 2;
+        var step = Math.abs(sm[p - st] - sm[p + st]), dip = Math.min(l, u) - c;
+        // a step counts only where the tone is level on both sides of it: shading is not
+        if (dip > 1.3 || step > 1.3 && step > 2.5 * Math.max(Math.abs(sm[p - st] - sm[p - 3 * st]), Math.abs(sm[p + st] - sm[p + 3 * st]))) { s = Math.max(dip, step); if (s > best[p]) { best[p] = s; m[p] = dir; } }
+      }
+      dirs.push(o);
+    }
+    var kept = new Uint8Array(w * h), lines = [];
+    dirs.forEach(function (o, k) {               // each point goes with the direction it answers to best; neighbours count too
+      var hit = new Uint8Array(w * h), n = dirs.length;
+      for (p = 0; p < hit.length; p++) if (m[p]) { c = Math.abs(m[p] - 1 - k); if (Math.min(c, n - c) <= 1) hit[p] = 1; }
+      var L = label(spread(hit, w, h, 1, 1), w, h, 1), lo = new Int32Array(L.n + 1).fill(1e9), hi = new Int32Array(L.n + 1).fill(-1);
+      for (p = 0; p < hit.length; p++) if ((i = L.lab[p])) { c = o ? p % w : (p / w) | 0; if (c < lo[i]) lo[i] = c; if (c > hi[i]) hi[i] = c; }
+      for (p = 0; p < hit.length; p++) if (hit[p] && hi[L.lab[p]] - lo[L.lab[p]] > 7 * PX) kept[p] = 1;
+      var sum = [];                                // each run as a straight line: its middle, angle and ends
+      for (p = 0; p < hit.length; p++) if (hit[p] && kept[p] && hi[i = L.lab[p]] - lo[i] > 7 * PX) { var q = sum[i] || (sum[i] = [0, 0, 0, 0, 0, 0, [], 0]); q[7] += best[p]; x = p % w; y = (p / w) | 0; q[0]++; q[1] += x; q[2] += y; q[3] += x * x; q[4] += y * y; q[5] += x * y; q[6].push(x, y); }
+      sum.forEach(function (q) {
+        var n = q[0], X = q[1] / n, Y = q[2] / n, xx = q[3] / n - X * X, yy = q[4] / n - Y * Y, xy = q[5] / n - X * Y, t = Math.atan2(2 * xy, xx - yy) / 2, c = Math.cos(t), s = Math.sin(t), a = 1e9, b = -1e9;
+        if (xx * s * s + yy * c * c - 2 * xy * s * c > 9) return;           // not a line
+        for (var j = 0; j < q[6].length; j += 2) { var u = (q[6][j] - X) * c + (q[6][j + 1] - Y) * s; if (u < a) a = u; if (u > b) b = u; }
+        // averaging carries a line past its ends, the further the darker it is
+        var dark = q[7] / n, past = F * Math.max(0, 1 - 2.6 / dark);
+        lines.push({ x: 2 * X + 1, y: 2 * Y + 1, t: t, a: 2 * (a + past), b: 2 * (b - past), dark: dark });
+      });
+    });
+    var out = new Uint8Array(W * img.height), e = PX;                   // e, at half size, is 2 mm: the lid's own edge
+    for (y = e; y < h - e; y++) for (x = e; x < w - e; x++) if (kept[y * w + x]) { p = 2 * y * W + 2 * x; out[p] = out[p + 1] = out[p + W] = out[p + W + 1] = 1; }
+    out.lines = lines; out.force = best; out.half = w; return out;
+  }
+
+  // The other way to tell the glass from the pieces, for a background that is lit unevenly:
+  // start at the rim and spread over everything that changes gradually. A piece is what a
+  // sharp edge kept out.
+  function flood(img) {
+    var w = img.width, h = img.height, d = img.data, n = w * h, bar = new Uint8Array(n), x, y, p, c, e = Math.round(1.6 * PX);
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      p = (y * w + x) * 4;
+      for (c = 0; c < 3; c++) if (Math.abs(d[p - 4 + c] - d[p + 4 + c]) > 11 || Math.abs(d[p - w * 4 + c] - d[p + w * 4 + c]) > 11) { bar[y * w + x] = 1; break; }
+    }
+    bar = spread(bar, w, h, 1, 1);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (x < e || y < e || x >= w - e || y >= h - e) bar[y * w + x] = 0;
+    var L = label(bar, w, h, 0), out = new Uint8Array(n), rim = L.lab[0];   // the rim is one area, and joins whatever touches it
+    for (p = 0; p < n; p++) if (L.lab[p] !== rim) out[p] = 1;
+    return out;
+  }
+  // The share of a frame's outline that has a sharp edge in the picture under it.
+  function outline(img, q) {
+    var w = img.width, h = img.height, d = img.data, hit = 0, all = 0;
+    for (var i = 0; i < 4; i++) {
+      var a = q[i], b = q[(i + 1) % 4], len = dist(a, b), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+      for (var t = 0.08 * len; t < 0.92 * len; t += 1) {
+        var v = [], top = 0;
+        for (var o = -6; o <= 6; o++) { var x = Math.min(w - 1, Math.max(0, Math.round((a[0] + ux * t) * PX - uy * o))), y = Math.min(h - 1, Math.max(0, Math.round((a[1] + uy * t) * PX + ux * o))); v.push((y * w + x) * 4); }
+        for (o = 0; o < 11; o++) for (var c = 0; c < 3; c++) top = Math.max(top, Math.abs(d[v[o] + c] - d[v[o + 2] + c]));
+        all++; if (top > 11) hit++;
+      }
+    }
+    return hit / all;
   }
 
   // ── Fitting a rectangle ──────────────────────────────────────────────────
@@ -584,6 +663,141 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       if (u < r.u0) r.u0 = u; if (u > r.u1) r.u1 = u; if (v < r.v0) r.v0 = v; if (v > r.v1) r.v1 = v;
     });
     return r;
+  }
+  // ── Sheets known by their edges alone ────────────────────────────────────
+  // The faint edges come broken, and a side may be missing. So rectangles are supposed from
+  // the lines there are, two parallel ones or two that meet, and each is judged by how much
+  // of its four sides has a line under it. Lines alone are poor proof, so a sheet of a size
+  // that paper comes in is believed on two sides, and any other only on nearly all four.
+  function sheets(hair, ink, w, h, keep) {
+    function mark(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h && ink[y * w + x]; }
+    // A row of print answers as a line too, but it has gaps, and ink a millimetre to the side.
+    function print(l) {
+      var c = Math.cos(l.t), s = Math.sin(l.t), n = 0, k = 0, on = 0;
+      for (var a = l.a; a <= l.b; a += 3) { n++; for (var j = -2; j <= 2; j++) if (mark(l.x + c * a - s * j, l.y + s * a + c * j)) { on++; break; } }
+      if (on > 0.85 * n) return false;
+      for (a = l.a; a <= l.b; a += 3) for (var o = 5; o <= 8; o++) if (mark(l.x + c * a - s * o, l.y + s * a + c * o) || mark(l.x + c * a + s * o, l.y + s * a - c * o)) { k++; break; }
+      return k > 0.3 * n;
+    }
+    var lines = hair.lines.filter(function (l) { return l.b - l.a > 8 * PX && keep(l) && !print(l); }), found = [];
+    function ends2(l) { var c = Math.cos(l.t), s = Math.sin(l.t); return [[l.x + c * l.a, l.y + s * l.a], [l.x + c * l.b, l.y + s * l.b]]; }
+    function backed(x0, y0, x1, y1) {              // share of this side with a line within 0.6 mm
+      var len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(4, Math.round(len / PX)), nx = -(y1 - y0) / len, ny = (x1 - x0) / len, got = 0, dark = 0, cut = 0;
+      for (var i = 0, hit; i < n; i++, cut += hit ? 0 : mark(x, y) ? 1 : 0) for (var x = x0 + (x1 - x0) * (i + 0.5) / n, y = y0 + (y1 - y0) * (i + 0.5) / n, o = -3 + (hit = 0); o <= 3; o++) {
+        var X = Math.round(x + nx * o), Y = Math.round(y + ny * o); if (X >= 0 && Y >= 0 && X < w && Y < h && hair[Y * w + X]) { got++; hit = 1; dark += hair.force[(Y >> 1) * hair.half + (X >> 1)]; break; }
+      }
+      return { on: got / n, dark: got ? dark / got : 0, cut: cut / n };
+    }
+    // Averaging leaves a pale echo on either side of a dark line.
+    lines = lines.filter(function (l) {
+      return !lines.some(function (o) {
+        if (o.dark < 3 * l.dark || Math.abs(Math.atan(Math.tan(o.t - l.t))) > 0.05) return false;
+        var x = l.x - o.x, y = l.y - o.y, u = x * Math.cos(o.t) + y * Math.sin(o.t); return Math.abs(-x * Math.sin(o.t) + y * Math.cos(o.t)) < 4.5 * PX && u > o.a - PX && u < o.b + PX;
+      });
+    });
+    // Which way the sheets lie from their dark sides: towards the print. One answer for the
+    // upright lines of the page and one for the level ones, since there is one lamp.
+    var lean = [0, 0];
+    function level(t) { return Math.abs(Math.cos(t)) > 0.707 ? 1 : 0; }
+    function across(l) { var x = -Math.sin(l.t), y = Math.cos(l.t); return (level(l.t) ? y : x) < 0 ? [-x, -y] : [x, y]; }   // pointing right, or down
+    lines.forEach(function (l) {
+      if (l.dark < 6 || l.b - l.a < 40 * PX) return;
+      var n = across(l), c = Math.cos(l.t), s = Math.sin(l.t), more = 0;
+      for (var a = l.a; a < l.b; a += 5) for (var o = 10; o < 40 * PX; o += 5) more += (mark(l.x + c * a + n[0] * o, l.y + s * a + n[1] * o) ? 1 : 0) - (mark(l.x + c * a - n[0] * o, l.y + s * a - n[1] * o) ? 1 : 0);
+      lean[level(l.t)] += more > 0 ? l.b - l.a : more < 0 ? l.a - l.b : 0;
+    });
+    // The lamp throws a sheet's shadow to one side, so opposite sides are never both dark:
+    // that would be the far side of one sheet and the far side of the next.
+    function twin(a, b) { return a.on > 0.5 && b.on > 0.5 && Math.min(a.dark, b.dark) > 6 && Math.min(a.dark, b.dark) > 0.5 * Math.max(a.dark, b.dark) ? 1 : 0; }
+    function common(a, b) { return usual([a / PX, b / PX], 1.5); }
+    function suppose(t, u0, u1, v0, v1) {
+      if (u1 < u0) { var k = u0; u0 = u1; u1 = k; } if (v1 < v0) { k = v0; v0 = v1; v1 = k; }
+      if (u1 - u0 < 25 * PX || v1 - v0 < 25 * PX) return;
+      var c = Math.cos(t), s = Math.sin(t), P = function (u, v) { return [u * c - v * s, u * s + v * c]; }, A = P(u0, v0), B = P(u1, v0), C = P(u1, v1), D = P(u0, v1);
+      if ([A, B, C, D].some(function (p) { return p[0] < -PX || p[1] < -PX || p[0] > w + PX || p[1] > h + PX; })) return;
+      var S = [backed(A[0], A[1], D[0], D[1]), backed(B[0], B[1], C[0], C[1]), backed(A[0], A[1], B[0], B[1]), backed(D[0], D[1], C[0], C[1])], F = S, sum;
+      if (F.some(function (f) { return f.cut > 0.12; })) return;    // it would cut through print
+      S = F.map(function (f) { return f.on; }); sum = S[0] + S[1] + S[2] + S[3];
+      var three = S.filter(function (x) { return x > 0.3; }).length > 2;
+      var known = common(u1 - u0, v1 - v0), lone = known && F.some(function (f) { return f.on > 0.93 && f.dark > 6; }) ? 0.8 : 0;   // one whole dark side will do if (known ? sum < 1.5 && !lone : !(sum > 3.2 && three)) return;
+      // Something must be printed on it; empty glass between two sheets has edges too.
+      for (var had = 0, gu = 0.05; gu < 0.96 && had < 12; gu += 0.01) for (var gv = 0.05; gv < 0.96; gv += 0.01) { var g0 = P(u0 + (u1 - u0) * gu, v0 + (v1 - v0) * gv); if (mark(g0[0], g0[1])) had++; }
+      if (had < 12) return;
+      // At a real corner the edge stops. One that runs on belongs to a larger sheet.
+      var runs = 0; [[A, D], [B, C], [A, B], [D, C]].forEach(function (l) {
+        [[l[0], l[1]], [l[1], l[0]]].forEach(function (g) {
+          var a = g[0], b = g[1], n = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] - b[0]) / n * PX, y = (a[1] - b[1]) / n * PX;
+          if (backed(a[0] + 2.5 * x, a[1] + 2.5 * y, a[0] + 8.5 * x, a[1] + 8.5 * y).on > 0.6) runs++;
+        });
+      });
+      found.push({ runs: runs, t: t, u0: u0, u1: u1, v0: v0, v1: v1, side: S, known: known, held: sum + (known ? 1.5 : 0) + lone, both: twin(F[0], F[1]) + twin(F[2], F[3]), area: (u1 - u0) * (v1 - v0) });
+    }
+    // Would the sheet lie on the wrong side of its dark edge? `side`: + along the line's own normal.
+    function wrong(l, side) {
+      var k = level(l.t); if (l.dark < 6 || !lean[k]) return false;
+      var n = across(l), own = -Math.sin(l.t) * n[0] + Math.cos(l.t) * n[1]; return own * side * lean[k] < 0;
+    }
+    lines.forEach(function (A) {
+      if (A.b - A.a < 30 * PX) return;
+      var t = A.t, c = Math.cos(t), s = Math.sin(t), U = function (p) { return p[0] * c + p[1] * s; }, V = function (p) { return -p[0] * s + p[1] * c; };
+      var m = U([A.x, A.y]), a0 = m + A.a, a1 = m + A.b, v = V([A.x, A.y]);
+      SHEETS.forEach(function (z) {
+        [z, [z[1], z[0]]].forEach(function (z) { if (Math.abs((a1 - a0) / PX - z[0]) < 1.5) { if (!wrong(A, 1)) suppose(t, a0, a1, v, v + z[1] * PX); if (!wrong(A, -1)) suppose(t, a0, a1, v, v - z[1] * PX); } });
+      });
+      lines.forEach(function (B) {
+        if (B === A) return;
+        var e = ends2(B), d = Math.abs(Math.atan(Math.tan(B.t - t))), u = [U(e[0]), U(e[1])].sort(function (x, y) { return x - y; }), y = [V(e[0]), V(e[1])];
+        if (d < 0.05) {                            // parallel: the other side
+          if (Math.min(a1, u[1]) - Math.max(a0, u[0]) < 0.3 * (u[1] - u[0]) || u[0] < a0 - 5 * PX && u[1] > a1 + 5 * PX) return;
+          var bv = (y[0] + y[1]) / 2; if (wrong(A, bv - v) || wrong(B, v - bv)) return; suppose(t, a0, a1, v, bv);
+          if (u[0] < a0 - PX || u[1] > a1 + PX) suppose(t, Math.min(a0, u[0]), Math.max(a1, u[1]), v, bv);
+        } else if (d > 1.52) {                     // square to it, and starting at one of its ends
+          var at = (u[0] + u[1]) / 2; if (Math.min(Math.abs(at - a0), Math.abs(at - a1)) > 3 * PX) return;
+          var near = Math.min(Math.abs(y[0] - v), Math.abs(y[1] - v)), far = Math.abs(y[0] - v) > Math.abs(y[1] - v) ? y[0] : y[1]; if (near > 6 * PX || wrong(A, far - v)) return;
+          if (Math.abs(at - a0) < Math.abs(at - a1)) suppose(t, at, a1, v, far); else suppose(t, a0, at, v, far);
+        }
+      });
+    });
+    // A line right across the middle says two sheets, not one.
+    found.forEach(function (r) {
+      var c = Math.cos(r.t), s = Math.sin(r.t), W = r.u1 - r.u0, H = r.v1 - r.v0, worst = 0;
+      lines.forEach(function (l) {
+        var d = Math.abs(Math.atan(Math.tan(l.t - r.t))), u = l.x * c + l.y * s, v = -l.x * s + l.y * c, len = l.b - l.a;
+        if (d < 0.05 && v > r.v0 + 6 * PX && v < r.v1 - 6 * PX && u > r.u0 && u < r.u1) worst = Math.max(worst, len / W);
+        if (d > 1.52 && u > r.u0 + 6 * PX && u < r.u1 - 6 * PX && v > r.v0 && v < r.v1) worst = Math.max(worst, len / H);
+      });
+      r.rank = r.held - (worst > 0.88 ? 1 : 0) - 1.2 * r.both - 0.6 * r.runs;
+    });
+    found.sort(function (a, b) { return b.rank - a.rank || b.area - a.area; });
+    var out = [];
+    found.forEach(function (r) {
+      if (r.rank < 2.7) return; r.q = quadOf(r);
+      var on = out.filter(function (o) { return shared(r.q, o.q) > 0.1 || shared(o.q, r.q) > 0.1; });
+      if (!on.length) { out.push(r); return; }
+      // print can make a neat box too: the sheet round it wins if it is nearly as well backed
+      if (on.every(function (o) { return r.area > 1.25 * o.area && r.rank > o.rank - 0.9 && o.q.every(function (p) { return inside(r.q, p[0], p[1]); }); })) out = out.filter(function (o) { return on.indexOf(o) < 0; }).concat(r);
+    });
+    return out;
+  }
+  // Its sides are then moved to where the faint line is, averaged along the whole side.
+  function settle(img, r) {
+    var w = img.width, h = img.height, d = img.data, c = Math.cos(r.t), s = Math.sin(r.t), q = { t: r.t, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v1 };
+    ['u0', 'u1', 'v0', 'v1'].forEach(function (key, side) {
+      if (r.side[side] < 0.6) return;             // hardly seen: leave it where the size puts it
+      var P = [], out = side % 2 ? 1 : -1;
+      for (var o = -4; o <= 9; o++) {                // from 0.8 mm outside to 1.8 mm inside
+        var L = side < 2 ? r.v1 - r.v0 : r.u1 - r.u0, list = [];
+        for (var a = 0.06 * L; a < 0.94 * L; a++) {
+          var u = side < 2 ? r[key] - out * o : r.u0 + a, v = side < 2 ? r.v0 + a : r[key] - out * o, x = Math.round(u * c - v * s), y = Math.round(u * s + v * c);
+          if (x < 0 || y < 0 || x >= w || y >= h) continue; var p = (y * w + x) * 4; list.push(Math.max(225, Math.min(d[p], d[p + 1], d[p + 2])));
+        }
+        list.sort(function (a, b) { return a - b; }); for (var i = list.length >> 2, m = 0, n = 0; i < list.length * 0.75; i++, n++) m += list[i]; P.push(m / n);
+      }
+      var top = 0, at = null;
+      for (o = 1; o < P.length - 1; o++) { var e = Math.max(Math.min(P[Math.max(0, o - 2)], P[Math.min(P.length - 1, o + 2)]) - P[o], Math.abs(P[o + 1] - P[o - 1])); if (e > top) { top = e; at = o - 4; } }
+      if (top > 0.8) q[key] = r[key] - out * at;
+    });
+    return q;
   }
   // A torn corner or an open flap pushes one side of the rectangle out. Bring each side in to
   // where at least a sixth of its length has something on it: by no more than 5 mm on a
@@ -678,6 +892,8 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
     }
   }
 
+  // Corners from the top left, whichever way the frame was found.
+  function upright(q) { while (Math.abs(q[1][1] - q[0][1]) > Math.abs(q[1][0] - q[0][0]) || q[1][0] < q[0][0]) q = [q[1], q[2], q[3], q[0]]; return q; }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
   function size(q) { return [(dist(q[0], q[1]) + dist(q[3], q[2])) / 2, (dist(q[0], q[3]) + dist(q[1], q[2])) / 2]; }
   function centre(q) { return [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4]; }
@@ -685,6 +901,15 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
     for (var i = 0, pos = 0, neg = 0; i < 4; i++) { var a = q[i], b = q[(i + 1) % 4], z = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (z > 0) pos++; else if (z < 0) neg++; }
     return !(pos && neg);
   }
+  // Share of quad a that lies in quad b, by a grid of points.
+  function shared(a, b) {
+    for (var n = 0, i = 0.5; i < 8; i++) for (var j = 0.5; j < 8; j++) {
+      var u = i / 8, v = j / 8, x = (a[0][0] * (1 - u) + a[1][0] * u) * (1 - v) + (a[3][0] * (1 - u) + a[2][0] * u) * v, y = (a[0][1] * (1 - u) + a[1][1] * u) * (1 - v) + (a[3][1] * (1 - u) + a[2][1] * u) * v;
+      if (inside(b, x, y)) n++;
+    }
+    return n / 64;
+  }
+  function usual(s, off) { return SHEETS.some(function (z) { return Math.abs(Math.max(s[0], s[1]) - z[0]) < off && Math.abs(Math.min(s[0], s[1]) - z[1]) < off; }); }
   function isCard(q) { var s = size(q), a = Math.max(s[0], s[1]), b = Math.min(s[0], s[1]); return Math.abs(a - CARD[0]) < 1.6 && Math.abs(b - CARD[1]) < 1.6; }
   // Left to right along rows, and rows from the top.
   function readingOrder(list) {
@@ -766,7 +991,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
         var solid = o.p.length / 2 > SOLID * W * H, q = solid ? quadOf(refine(img, t)) : quadOf(t, edges ? 2.5 : M.dark ? 2 : 0.5), s = size(q), out = [0, 0, 0, 0], e = solid ? 1.5 : 3;
         q.forEach(function (c) { if (c[0] < e) out[0]++; if (c[1] < e) out[1]++; if (c[0] > w / PX - e) out[2]++; if (c[1] > h / PX - e) out[3]++; });
         if (Math.min(s[0], s[1]) < 16 && Math.max.apply(0, out) > 1) return null;   // light leaking in along the glass
-        q.solid = solid; return q;
+        q.solid = solid; q.sheet = !!edges; return q;
       }).filter(Boolean);
     }
     var solid = fillHoles(close(M.ink, r), w, h);
@@ -785,11 +1010,40 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
         return !taken.some(function (o) { var c = centre(o); return o.solid && inside(q, c[0], c[1]); });   // a seam or a shadow round something solid
       }));
     }
+    var guessed = 0;
+    // Print left over with no sheet round it: look for one by its faintest edges.
+    if (white && quads.some(function (q) { return !q.solid && Math.min.apply(0, size(q)) < 48; })) {
+      var firm = quads.filter(function (q) { return q.solid || q.sheet && usual(size(q), 2.5); }), F = faint(img);
+      sheets(F, M.ink, w, h, function (l) { return !firm.some(function (q) { return inside(q, l.x / PX, l.y / PX); }); }).forEach(function (r) {
+        var q = quadOf(settle(img, r));
+        if (firm.some(function (o) { return shared(o, q) > 0.1 || shared(q, o) > 0.1; })) return;
+        quads = quads.filter(function (o) { return shared(o, q) < 0.3; }).concat([q]);
+        if (r.known && Math.min.apply(0, r.side) < 0.3) guessed++;
+      });
+    }
+    var lit = 0;
+    if (!white) {
+      var fl = flood(img), sharp = function (q) {              // more is asked where light leaks in
+        var rim = q.filter(function (c) { return c[0] < 3 || c[1] < 3 || c[0] > w / PX - 3 || c[1] > h / PX - 3; }).length;
+        q.edge = outline(img, q); if (q.edge > (rim > 1 ? 0.8 : 0.45)) return true; if (rim > 1) lit++; return false;
+      };
+      var other = finish(gather(spread(spread(fl, w, h, k, 0), w, h, k, 1), fl)).filter(sharp);
+      quads = quads.filter(sharp).filter(function (q) {
+        var on = other.filter(function (o) { var a = centre(o), b = centre(q); return inside(q, a[0], a[1]) || inside(o, b[0], b[1]); });
+        if (!on.length) return true;
+        // the boxes of a printed form fill it between them; two pieces run together do not
+        var full = on.length > 1 && q.edge > 0.6 && on.reduce(function (n, o) { return n + shared(q, o); }, 0) > 0.88;
+        if (full) { other = other.filter(function (o) { return on.indexOf(o) < 0; }); return true; }
+        if (on.length > 1 && q.edge < 0.8 || Math.max.apply(0, on.map(function (o) { return o.edge; })) >= q.edge) return false;
+        other = other.filter(function (o) { return on.indexOf(o) < 0; }); return true;
+      }).concat(other);
+    }
+    var glare = lit > 0;
     quads = quads.filter(function (q, i) {        // a picture on a box is not a piece of its own
       var c = centre(q), s = size(q);
       return !quads.some(function (o, j) { var z = size(o); return j !== i && z[0] * z[1] > s[0] * s[1] && inside(o, c[0], c[1]); });
     });
-    return { dark: M.dark, kind: M.kind, quads: readingOrder(quads) };
+    return { dark: M.dark, kind: M.kind, glare: glare, guessed: guessed, quads: readingOrder(quads.map(upright)) };
   }
 
   // A box drawn by hand: pull it in to what lies inside, unless that is only a small part of it
@@ -1110,7 +1364,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   }
   function detect(pg) {
     return needWork(pg).then(function () { return ask({ cmd: 'find', gap: pg.gap }); }).then(function (r) {
-      pg.kind = r.kind; return previews(r.quads.map(function (q) { return make(pg, q); }));
+      pg.kind = r.kind; pg.glare = r.glare; pg.guessed = r.guessed; return previews(r.quads.map(function (q) { return make(pg, q); }));
     }).then(function (l) { setPage(pg, l); });
   }
 
@@ -1199,6 +1453,8 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
     if (!pg.known) tips.push('ไฟล์ภาพนี้ไม่ได้บอก dpi ขนาดเป็นมิลลิเมตรจึงเป็นค่าประมาณที่ 300 dpi ถ้าเป็นบัตร ให้ติ๊ก “บัตร” เพื่อใช้ขนาดจริง');
     if (pg.kind === 'white') tips.push('พื้นหลังสีขาว: กระดาษขาวหาจากเงาบาง ๆ ที่ขอบ ถ้ากรอบชิดข้อความแทนขอบกระดาษ ให้วาดกรอบเอง หรือสแกนใหม่แบบเปิดฝา');
     if (pg.kind === 'dark') tips.push('พื้นหลังสีดำ: ของสีดำอาจกลืนกับพื้น และแสงรั่วที่ขอบกระจกอาจทำให้ชิ้นใกล้ขอบติดกัน ตรวจกรอบให้ครบ');
+    if (pg.guessed) tips.push('มี ' + pg.guessed + ' ชิ้นที่เห็นขอบไม่ครบทุกด้าน จึงใช้ขนาดกระดาษมาตรฐานช่วยวางกรอบ ตรวจก่อนส่งออก');
+    if (pg.glare) tips.push('มีแสงรั่วที่ขอบกระจก และไม่ได้ใส่กรอบให้บริเวณนั้น ถ้ามีชิ้นงานอยู่ตรงนั้น ให้วาดกรอบเอง');
     if (pg.kind === 'colour') tips.push('พื้นหลังสี: ใช้กระดาษรองสีเดียวให้เต็มกระจกจะแม่นที่สุด');
     $('pgTip').innerHTML = tips.map(esc).join('<br>');
   }
