@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scan Cropper — JuraTools</title>
+<meta name="description" content="ตัดภาพจากไฟล์สแกน — turns scanned PDF pages into images, finds and straightens every piece on the glass, and places ID cards at real size in the middle of an A4 Word page. Runs entirely in your browser.">
+<style>
+/* ── Tokens ──────────────────────────────────── */
+:root{
+  --primary:#9f1239; --primary-dark:#881337;
+  --bg:#f7f6f7; --card:#fff; --text:#3f3f46; --heading:#18181b;
+  --border:#e7e5e7; --muted:#a1a1aa; --hover-gray:#f4f4f5;
+  --success:#0d9488; --danger:#dc2626; --amber:#b45309;
+  --shadow:0 1px 2px rgba(24,24,27,.04), 0 4px 12px -4px rgba(24,24,27,.07);
+}
+*{box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Noto Sans Thai",sans-serif;
+  -webkit-font-smoothing:antialiased;background:var(--bg);color:var(--text);margin:0;font-size:14px;}
+
+/* ── Nav ─────────────────────────────────────── */
+.nav{position:sticky;top:0;z-index:200;height:52px;display:flex;align-items:center;gap:12px;padding:0 24px;
+  background:rgba(247,246,247,.88);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+  border-bottom:1px solid var(--border);}
+.nav a{color:inherit;text-decoration:none;}
+.nav-brand{display:flex;align-items:center;gap:9px;user-select:none;}
+.nav-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#2979ff,#1565c0);font-size:15px;
+  box-shadow:0 2px 6px rgba(41,121,255,.4), inset 0 1px 0 rgba(255,255,255,.2);}
+.nav-wordmark{font-size:15px;font-weight:700;letter-spacing:-.4px;color:var(--heading);}
+.nav-sep{color:#d4d4d8;}
+.nav-current{font-size:15px;font-weight:600;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nav-back{margin-left:auto;font-size:13px;font-weight:500;color:#3f3f46;background:rgba(0,0,0,.05);
+  border:1px solid rgba(0,0,0,.09);padding:6px 12px;border-radius:9px;flex-shrink:0;}
+.nav-back:hover{background:rgba(0,0,0,.09);}
+@media(max-width:620px){.nav-current,.nav-sep{display:none;}}
+
+/* ── Header ──────────────────────────────────── */
+header{max-width:1400px;margin:0 auto;padding:26px 24px 4px;}
+header h1{margin:0;font-size:26px;letter-spacing:-.6px;color:var(--heading);}
+header .th{font-size:15px;color:var(--primary);font-weight:600;margin-top:2px;}
+header p{margin:8px 0 0;font-size:13px;color:#71717a;line-height:1.55;max-width:860px;}
+.privacy{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;color:#0f766e;
+  background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:3px 11px;}
+
+/* ── Layout ──────────────────────────────────── */
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:20px;max-width:1400px;margin:0 auto;
+  padding:16px 24px 72px;align-items:start;}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.pv{position:sticky;top:68px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);
+  padding:14px;max-height:calc(100vh - 84px);overflow:auto;}
+@media(max-width:1000px){.app{grid-template-columns:1fr;}.pv{position:static;max-height:none;}}
+
+/* ── Cards ───────────────────────────────────── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;}
+.card-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 18px;border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,#fdfdfd,#f8f8f9);}
+.step-n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0;
+  background:#fff1f2;color:var(--primary);border:1px solid #fecdd3;}
+.card-hd h3{margin:0;font-size:.94em;color:var(--heading);font-weight:700;}
+.card-hd .th{font-weight:500;color:var(--muted);font-size:.86em;}
+.card-hd .spacer{margin-left:auto;}
+.card-bd{padding:16px 18px 18px;}
+
+/* ── Fields ──────────────────────────────────── */
+label,.lbl{display:block;font-size:.77em;font-weight:600;color:#71717a;margin:0 0 5px;}
+input[type=text],input[type=date],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;
+  font-family:inherit;font-size:.92em;color:var(--text);background:#fff;transition:border-color .12s, box-shadow .12s;}
+input:focus,select:focus,canvas:focus-visible,button:focus-visible{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(159,18,57,.13);}
+input::placeholder{color:#c4c4cc;}
+input.is-auto{color:#71717a;background:#fcfcfd;}
+input[type=range]{width:100%;accent-color:var(--primary);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+@media(max-width:560px){.grid2,.grid3{grid-template-columns:1fr;}}
+.field{margin-bottom:14px;}
+.field:last-child{margin-bottom:0;}
+.note{font-size:.74em;color:var(--muted);margin-top:5px;line-height:1.5;}
+.row-lbl{display:flex;align-items:center;gap:6px;margin-bottom:5px;min-height:18px;}
+.row-lbl label{margin:0;}
+.auto-tag{font-size:.64em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
+  background:#f4f4f5;border:1px solid var(--border);border-radius:999px;padding:1px 7px;}
+.reset-auto{margin-left:auto;border:none;background:none;font:inherit;font-size:.72em;color:var(--muted);cursor:default;padding:0 4px;visibility:hidden;}
+.changed .reset-auto{visibility:visible;cursor:pointer;color:var(--primary);}
+.changed .auto-tag{display:none;}
+.chk{display:flex;align-items:center;gap:8px;font-size:.86em;color:var(--text);cursor:pointer;margin:0 0 8px;font-weight:500;}
+.chk input{accent-color:var(--primary);width:15px;height:15px;margin:0;}
+.val{font-variant-numeric:tabular-nums;color:var(--heading);font-weight:700;}
+
+/* ── Buttons ─────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:9px;font-size:.86em;font-weight:600;
+  font-family:inherit;cursor:pointer;border:1px solid transparent;transition:.12s;white-space:nowrap;}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 1px 4px rgba(159,18,57,.35);}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-ghost{background:#fff;color:var(--text);border-color:var(--border);}
+.btn-ghost:hover{background:var(--hover-gray);}
+.btn-ghost.on{background:#fff1f2;color:var(--primary);border-color:#fecdd3;}
+.btn-danger:hover{background:#fef2f2;color:var(--danger);border-color:#fecaca;}
+.btn-sm{padding:5px 10px;font-size:.8em;}
+.btn[disabled]{opacity:.45;cursor:not-allowed;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.seg{display:inline-flex;background:#f4f4f5;border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px;}
+.seg button{border:none;background:none;font:inherit;font-size:.84em;font-weight:600;color:#71717a;padding:6px 12px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.seg button.on{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.08);}
+.seg .dot{width:7px;height:7px;border-radius:50%;background:#d4d4d8;}
+.seg .dot.ok{background:#10b981;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}
+.chip{font-size:.74em;font-weight:600;border-radius:7px;padding:3px 9px;border:1px solid var(--border);background:#f4f4f5;color:#52525b;cursor:pointer;font-family:inherit;}
+.chip:hover{background:#fff1f2;border-color:#fecdd3;color:var(--primary);}
+
+
+/* ── Drop zone ───────────────────────────────── */
+.drop{border:2px dashed #e4d4d8;border-radius:12px;padding:30px 16px;text-align:center;background:#fffafb;color:#71717a;cursor:pointer;transition:.12s;}
+.drop:hover,.drop.over{border-color:var(--primary);background:#fff1f2;}
+.drop:focus-visible{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(159,18,57,.13);}
+.drop b{color:var(--heading);display:block;font-size:1.02em;margin-bottom:4px;}
+.drop small{display:block;margin-top:6px;font-size:.8em;color:var(--muted);}
+#progress{margin-top:12px;font-size:.84em;color:#52525b;}
+#progress .bar{height:6px;border-radius:99px;background:#f4f4f5;overflow:hidden;margin-top:6px;}
+#progress .bar i{display:block;height:100%;width:0;background:var(--primary);transition:width .2s;}
+
+/* ── The page being checked ──────────────────── */
+#tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+#tabs button{border:1px solid var(--border);background:#fff;border-radius:9px;padding:6px 12px;font:600 .84em/1.3 inherit;font-family:inherit;color:#52525b;cursor:pointer;}
+#tabs button.on{background:#fff1f2;border-color:#fecdd3;color:var(--primary);}
+#tabs small{font-weight:500;color:#71717a;}
+.tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+.tools label{display:flex;align-items:center;gap:7px;margin:0 0 0 auto;white-space:nowrap;}
+.tools select{width:auto;padding:5px 8px;}
+.pg-hd{display:flex;gap:10px;font-size:.8em;color:#71717a;margin-bottom:6px;}
+.pg-hd b{color:var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pg-hd span{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#view{position:relative;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;line-height:0;width:fit-content;max-width:100%;margin:0 auto;}
+#pgImg{display:block;max-width:100%;max-height:78vh;width:auto;height:auto;}
+#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;}
+#ov:focus-visible{box-shadow:inset 0 0 0 3px rgba(159,18,57,.35);}
+#ov polygon{fill:rgba(37,99,235,.06);stroke:#2563eb;stroke-width:2;vector-effect:non-scaling-stroke;cursor:move;}
+#ov line{stroke:#2563eb;stroke-width:4.5;vector-effect:non-scaling-stroke;pointer-events:none;}
+#ov .tag{fill:#2563eb;pointer-events:none;} #ov text{fill:#fff;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;}
+#ov .sel polygon{stroke:var(--primary);fill:rgba(159,18,57,.08);} #ov .sel line,#ov .hd line{stroke:var(--primary);} #ov .sel .tag{fill:var(--primary);}
+#ov .hd line{stroke-width:1.5;}
+#ov .off polygon{stroke:#a1a1aa;fill:rgba(24,24,27,.3);stroke-dasharray:6 5;} #ov .off line{stroke:#a1a1aa;} #ov .off .tag{fill:#71717a;}
+#ov .hd circle{fill:#fff;stroke:var(--primary);stroke-width:2.5;vector-effect:non-scaling-stroke;cursor:nwse-resize;}
+#ov .hd .side{cursor:move;} #ov .hd [data-h=r]{fill:var(--primary);cursor:grab;}
+#view.drawing #ov{cursor:crosshair;} #view.drawing #ov *{pointer-events:none;}
+#ov .band{fill:rgba(159,18,57,.12);stroke:var(--primary);stroke-width:2;vector-effect:non-scaling-stroke;}
+body.busy #ov{cursor:progress;}
+
+/* ── Pieces ──────────────────────────────────── */
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+.it{border:1px solid var(--border);border-radius:12px;background:#fff;overflow:hidden;display:flex;flex-direction:column;}
+.it.sel{border-color:var(--primary);box-shadow:0 0 0 2px rgba(159,18,57,.13);}
+.it.off{background:#fafafa;} .it.off .it-img{opacity:.4;}
+.it-img{border:none;border-bottom:1px solid var(--border);background:#ececee;height:170px;padding:10px;cursor:zoom-in;display:grid;place-items:center;}
+.it-img img{max-width:100%;max-height:150px;box-shadow:0 1px 5px rgba(0,0,0,.22);}
+.it-bd{padding:10px 12px 12px;display:grid;gap:8px;}
+.it-hd{display:flex;align-items:center;gap:8px;font-size:.86em;} .it-hd span{margin-left:auto;color:#71717a;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.92em;}
+.it .chk{margin:0;} .it .btn-row{gap:5px;} .it .btn-row .chk{margin-left:auto;}
+.it input[type=text]{padding:6px 9px;font-size:.84em;}
+
+/* ── Export panel ────────────────────────────── */
+.sec{border-top:1px solid var(--border);margin-top:16px;padding-top:14px;}
+.sec h4{margin:0 0 10px;font-size:.86em;color:var(--heading);} .sec h4 span{font-weight:500;color:#71717a;}
+#a4{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;max-height:240px;overflow:auto;}
+.sheet{position:relative;width:104px;aspect-ratio:210/297;background:#fff;border:1px solid #d4d4d8;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.sheet img{position:absolute;}
+.pv .btn{white-space:normal;}
+
+/* ── Callouts ────────────────────────────────── */
+.callout{border-radius:10px;padding:9px 12px;font-size:.8em;line-height:1.55;margin-top:10px;}
+.callout-amber{background:#fffbeb;border:1px solid #fde68a;color:#92400e;}
+.callout-green{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;}
+.callout:empty{display:none;}
+.empty{color:var(--muted);font-size:.86em;text-align:center;padding:18px 0;}
+details.why{margin-top:12px;border:1px solid var(--border);border-radius:10px;background:#fcfcfd;}
+details.why summary{cursor:pointer;padding:9px 12px;font-size:.82em;font-weight:700;color:var(--heading);}
+details.why div{padding:0 14px 12px;font-size:.8em;line-height:1.65;color:#52525b;}
+details.why li{margin-bottom:5px;}
+
+/* ── Export panel ────────────────────────────── */
+.pv-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.pv-hd h3{margin:0;font-size:.94em;color:var(--heading);}
+.big{font-size:30px;font-weight:800;letter-spacing:-1px;color:var(--heading);font-variant-numeric:tabular-nums;line-height:1.1;}
+.big small{font-size:13px;font-weight:600;letter-spacing:0;color:#71717a;}
+.pv-actions{display:grid;gap:8px;margin-top:14px;}
+.pv-note{font-size:.76em;color:#71717a;line-height:1.55;margin-top:12px;}
+.range{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;}
+
+/* ── Zoom ────────────────────────────────────── */
+#zoom{border:none;border-radius:14px;padding:12px;max-width:min(92vw,1000px);max-height:94vh;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+#zoom::backdrop{background:rgba(24,24,27,.55);}
+#zoom img{display:block;max-width:100%;max-height:calc(94vh - 80px);margin:0 auto 10px;}
+
+footer{text-align:center;font-size:12px;color:#71717a;padding:0 24px 40px;line-height:1.7;}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#18181b;color:#fff;
+  font-size:13px;padding:9px 16px;border-radius:10px;pointer-events:none;transition:.2s;z-index:500;max-width:90vw;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+[hidden]{display:none!important;}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-brand" href="../index.html"><div class="nav-icon">⚖️</div><span class="nav-wordmark">JuraTools</span></a>
+  <span class="nav-sep">/</span><a class="nav-current" href="index.html">Document Automation</a>
+  <span class="nav-sep">/</span><span class="nav-current">Scan Cropper</span>
+  <a class="nav-back" href="index.html">← All</a>
+</nav>
+
+<header>
+  <h1>Scan Cropper</h1>
+  <div class="th">ตัดภาพจากไฟล์สแกน</div>
+  <p>วางไฟล์ PDF จากเครื่องสแกน แล้วแปลงทั้งหน้าเป็นภาพ ตัดเฉพาะชิ้นงานที่วางบนกระจกพร้อมหมุนให้ตรง หรือวางบัตรขนาดจริงไว้กลางหน้า Word ขนาด A4</p>
+  <span class="privacy">🔒 ไฟล์อยู่ในเบราว์เซอร์นี้เท่านั้น ไม่อัปโหลดและไม่บันทึกลงเครื่อง</span>
+</header>
+
+<div class="app">
+  <main class="main">
+
+    <!-- ── 1. Files ── -->
+    <section class="card">
+      <div class="card-hd"><span class="step-n">1</span><h3>ไฟล์สแกน</h3><span class="th">Scanned pages</span></div>
+      <div class="card-bd">
+        <div class="callout callout-green" id="fromCopy" style="margin:0 0 12px" hidden>เปิดมาจาก Certified ID Copy ตรวจกรอบบัตร แล้วกด “ส่งไปทำสำเนารับรอง” เพื่อส่งกลับ</div>
+        <input type="file" id="fileInput" accept="application/pdf,image/jpeg,image/png,.pdf" multiple hidden>
+        <div class="drop" id="drop" tabindex="0" role="button">
+          <b>ลากไฟล์มาวาง หรือคลิกเพื่อเลือก</b>
+          PDF, JPG หรือ PNG เพิ่มได้หลายไฟล์
+          <small>สแกนสีที่ 300 dpi ขึ้นไป วางแต่ละชิ้นให้ห่างกันราว 1 ซม. กระดาษขาวหรือบัตรให้สแกนแบบเปิดฝา ขอบจะชัดที่สุด</small>
+        </div>
+        <div id="progress" role="status" aria-live="polite" hidden><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
+        <div class="callout callout-amber" id="fileWarn" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- ── 2. Page ── -->
+    <section class="card" id="pageCard" style="scroll-margin-top:64px" hidden>
+      <div class="card-hd"><span class="step-n">2</span><h3>ตรวจกรอบ</h3><span class="th">Check the frames</span></div>
+      <div class="card-bd">
+        <div id="tabs" aria-label="หน้าสแกน"></div>
+        <div class="tools">
+          <button class="btn btn-ghost btn-sm" id="btnDraw" aria-pressed="false">+ วาดกรอบเอง</button>
+          <button class="btn btn-ghost btn-sm" id="btnSplit" title="แบ่งกรอบที่เลือกเป็นสองชิ้น">แบ่งเป็น 2 ชิ้น</button>
+          <button class="btn btn-ghost btn-sm" id="btnTurn">⟳ หมุน 90°</button>
+          <button class="btn btn-ghost btn-sm btn-danger" id="btnDel">ลบกรอบ</button>
+          <button class="btn btn-ghost btn-sm" id="btnUndo">↶ เลิกทำ</button>
+          <button class="btn btn-ghost btn-sm" id="btnFree" aria-pressed="false" title="ลากทีละมุมได้ ใช้กับภาพถ่ายที่เอียงเป็นมุมมอง">มุมอิสระ</button>
+          <label for="gap">รวมสิ่งพิมพ์ที่ห่างไม่เกิน <select id="gap"><option value="0">อัตโนมัติ</option><option value="5">5 มม.</option><option value="10">10 มม.</option><option value="20">20 มม.</option></select></label>
+        </div>
+        <div class="pg-hd"><b id="pgName"></b><span id="pgSize"></span></div>
+        <div id="view"><img id="pgImg" alt="หน้าสแกน"><svg id="ov" tabindex="0" role="application" aria-label="กรอบของชิ้นงาน คลิกเพื่อเลือก ใช้ลูกศรเลื่อน วงเล็บเหลี่ยมหมุน และ Delete ลบ"></svg></div>
+        <div class="note" id="pgTip" aria-live="polite"></div>
+        <details class="why"><summary>วิธีแก้กรอบ และข้อจำกัด</summary><div><ul>
+          <li>คลิกกรอบเพื่อเลือก ลากจุดมุมหรือจุดกลางด้านเพื่อปรับขนาด ลากในกรอบเพื่อย้าย ลากจุดทึบด้านบนเพื่อหมุน เส้นหนาคือด้านบนของภาพ</li>
+          <li>แป้นพิมพ์: ลูกศรเลื่อน 0.5 มม. (Shift 5 มม.) <b>[</b> และ <b>]</b> หมุน 0.25° และ Delete ลบ</li>
+          <li>ถ้าหลายชิ้นติดกันเป็นกรอบเดียว ใช้ “แบ่งเป็น 2 ชิ้น” ถ้าชิ้นเดียวแตกเป็นหลายกรอบ ให้วาดกรอบคลุม หรือเพิ่มระยะรวมสิ่งพิมพ์</li>
+          <li>ระบบไม่รู้ว่าข้อความหันทางไหน ชิ้นที่วางนอนหรือกลับหัวให้กดหมุนเอง</li>
+        </ul></div></details>
+      </div>
+    </section>
+
+    <!-- ── 3. Pieces ── -->
+    <section class="card" id="listCard" hidden>
+      <div class="card-hd"><span class="step-n">3</span><h3>เลือกชิ้นที่จะส่งออก</h3><span class="th">Pieces</span></div>
+      <div class="card-bd"><div id="list"></div></div>
+    </section>
+  </main>
+
+  <!-- ── Export ── -->
+  <aside class="pv">
+    <div class="pv-hd"><h3>ส่งออก</h3></div>
+    <div class="grid2">
+      <div><label for="o_fmt">ไฟล์ภาพ</label><select id="o_fmt"><option value="jpg">JPG</option><option value="png">PNG</option></select></div>
+      <div><label for="o_dpi">ความละเอียด</label><select id="o_dpi"><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="src">เท่าต้นฉบับ</option></select></div>
+      <div><label for="o_tone">สี</label><select id="o_tone"><option value="asis">คงสีเดิม</option><option value="white">ปรับพื้นให้ขาว</option><option value="gray">สีเทา</option></select></div>
+      <div><label for="o_pad">ขอบรอบชิ้นงาน</label><select id="o_pad"><option value="-2">ตัดเข้า 2 มม.</option><option value="-1">ตัดเข้า 1 มม.</option><option value="0">พอดีขอบ</option><option value="2">เผื่อ 2 มม.</option><option value="5">เผื่อ 5 มม.</option><option value="10">เผื่อ 10 มม.</option></select></div>
+    </div>
+
+    <div class="sec">
+      <h4>ทั้งหน้า <span>(<span id="nPages">0</span> หน้า)</span></h4>
+      <div class="pv-actions" style="margin-top:0"><button class="btn btn-ghost" id="btnPages" disabled>ดาวน์โหลดทั้งหน้าเป็นภาพ</button></div>
+    </div>
+
+    <div class="sec">
+      <h4>ชิ้นที่ตัดแล้ว <span>(<span id="nOut">0</span> ชิ้น)</span></h4>
+      <div class="pv-actions" style="margin-top:0">
+        <button class="btn btn-primary" id="btnZip" disabled>ดาวน์โหลดภาพแยกชิ้น (ZIP)</button>
+        <button class="btn btn-ghost" id="btnPdf" disabled>ดาวน์โหลด PDF ขนาดเท่าชิ้นงาน</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>วางกลางหน้า Word A4</h4>
+      <div class="grid2">
+        <div><label for="o_what">วางอะไร</label><select id="o_what"><option value="card">เฉพาะบัตร</option><option value="all">ทุกชิ้นที่เลือก</option></select></div>
+        <div><label for="o_per">ต่อหนึ่งหน้า</label><select id="o_per"><option value="1">1 ชิ้น</option><option value="2">2 ชิ้น</option><option value="3">3 ชิ้น</option></select></div>
+        <div><label for="o_scale">ขนาด</label><select id="o_scale"><option value="100">ขนาดจริง</option><option value="125">125%</option><option value="150">150%</option></select></div>
+        <div style="align-self:end"><label class="chk" style="font-size:.86em"><input type="checkbox" id="o_round"> มุมบัตรโค้ง</label></div>
+      </div>
+      <div id="a4"></div>
+      <div class="callout callout-amber" id="wordTip" style="margin:0 0 10px"></div>
+      <div class="pv-actions" style="margin-top:0">
+        <button class="btn btn-primary" id="btnDocx" disabled>ดาวน์โหลด Word</button>
+        <button class="btn btn-ghost" id="btnCopy" disabled>ส่งไปทำสำเนารับรอง →</button>
+      </div>
+      <div class="pv-note">ไฟล์ Word มีเฉพาะรูป ถ้าต้องการข้อความรับรองสำเนาหรือ “ใช้สำหรับ … เท่านั้น” ให้ส่งไปที่ Certified ID Copy</div>
+    </div>
+
+    <div class="sec pv-actions"><button class="btn btn-ghost btn-danger" id="btnReset" disabled>ล้างทั้งหมด</button></div>
+    <div class="pv-note">“เท่าต้นฉบับ” แบบคงสีเดิมและเป็น JPG จะได้ภาพทั้งหน้าจากเครื่องสแกนโดยไม่บีบอัดซ้ำ ถ้าไฟล์นั้นเก็บหน้าเป็น JPEG ภาพจะไม่ถูกขยายเกินความละเอียดที่สแกนมา</div>
+  </aside>
+</div>
+
+<footer>
+  ขนาดบัตร 85.6 × 54 มม. ตาม ISO/IEC 7810 ID-1<br>
+  Runs entirely in your browser. Nothing is uploaded.
+</footer>
+
+<dialog id="zoom" aria-label="ภาพขยาย"><img id="zoomImg" alt=""><div style="text-align:center"><button class="btn btn-ghost btn-sm" id="zoomClose">ปิด</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script id="engineSrc">__ENGINE_JS__</script>
+<script type="text/plain" id="pdfWorkerSrc">__PDF_WORKER_JS__</script>
+<script>__PDF_JS__</script>
+<script>
+__PAGE_JS__
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const at = (p) => new URL('../' + p, import.meta.url);
+const dir = 'document-automation/_build/scan-cropper/';
+const html = fs.readFileSync(at('document-automation/scan-cropper.html'), 'utf8');
+const page = fs.readFileSync(at(dir + 'page.js'), 'utf8');
+const E = createRequire(import.meta.url)(at(dir + 'scan-engine.js').pathname);
+
+// A drawn page, w × h mm. Pieces: { cx, cy, w, h, deg, rgb, lines } in mm; `lines` prints rows on white.
+function scan(w, h, bg, pieces) {
+  const W = w * E.PX, H = h * E.PX, data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let c = [bg, bg, bg];
+    for (const p of pieces) {
+      const a = (p.deg || 0) * Math.PI / 180, dx = (x + .5) / E.PX - p.cx, dy = (y + .5) / E.PX - p.cy;
+      const u = dx * Math.cos(a) + dy * Math.sin(a) + p.w / 2, v = -dx * Math.sin(a) + dy * Math.cos(a) + p.h / 2;
+      if (u >= 0 && v >= 0 && u < p.w && v < p.h) c = p.lines && v % 3 > 1.6 && v < p.h - 1.6 ? [bg, bg, bg] : p.rgb;
+    }
+    data.set([...c, 255], (y * W + x) * 4);
+  }
+  return { width: W, height: H, data };
+}
+const near = (q, p, tol = 1) => {
+  const s = E.size(q), c = E.centre(q), deg = Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) * 180 / Math.PI;
+  assert.ok(Math.abs(s[0] - p.w) < tol && Math.abs(s[1] - p.h) < tol, `size ${s} for ${p.w} × ${p.h}`);
+  assert.ok(Math.hypot(c[0] - p.cx, c[1] - p.cy) < tol, `centre ${c}`);
+  assert.ok(Math.abs(deg - (p.deg || 0)) < .6, `angle ${deg}`);
+};
+
+test('tilted pieces are found lid up and lid down, in reading order', () => {
+  const p = [{ cx: 60, cy: 45, w: 85.6, h: 54, deg: 6, rgb: [190, 210, 225] }, { cx: 160, cy: 50, w: 50, h: 70, deg: -9, rgb: [200, 90, 60] }, { cx: 90, cy: 140, w: 120, h: 60, deg: 0, rgb: [120, 160, 90] }];
+  for (const bg of [8, 253]) {
+    const r = E.find(scan(210, 200, bg, p));
+    assert.equal(r.dark, bg === 8); assert.equal(r.quads.length, 3);
+    r.quads.forEach((q, i) => near(q, p[i]));
+    assert.deepEqual(r.quads.map(E.isCard), [true, false, false]);
+  }
+});
+
+test('two printed slips 1 mm apart are cut, and rows of print are not', () => {
+  const a = { cx: 45, cy: 70, w: 60, h: 100, rgb: [210, 180, 60], lines: true }, b = { ...a, cx: 106, cy: 85 };
+  const r = E.find(scan(180, 160, 253, [a, b]));
+  assert.equal(r.quads.length, 2); near(r.quads[0], a, 2); near(r.quads[1], b, 2);
+});
+
+test('an empty page has no pieces', () => {
+  for (const bg of [8, 253]) assert.equal(E.find(scan(100, 100, bg, [])).quads.length, 0);
+});
+
+test('a hand-drawn box closes on what is inside, and is kept when that is little', () => {
+  const p = { cx: 50, cy: 50, w: 60, h: 50, rgb: [90, 90, 160] }, im = scan(120, 100, 253, [p]);
+  near(E.snap(im, [15, 20, 85, 80]), p);
+  assert.deepEqual(E.snap(im, [70, 70, 118, 98])[0], [70, 70]);
+});
+
+test('splitting gives two halves', () => {
+  const im = scan(140, 80, 8, [{ cx: 35, cy: 40, w: 50, h: 50, rgb: [200, 200, 200] }, { cx: 90, cy: 40, w: 50, h: 50, rgb: [200, 200, 200] }]);
+  const l = E.split(im, [[8, 12], [118, 12], [118, 68], [8, 68]]);
+  assert.equal(l.length, 2); l.forEach((q) => assert.ok(Math.abs(E.size(q)[0] - 50) < 2));
+});
+
+test('warp keeps an upright piece as it is', () => {
+  const im = { width: 4, height: 3, data: Uint8ClampedArray.from({ length: 48 }, (_, i) => i % 4 === 3 ? 255 : i * 5) };
+  assert.deepEqual([...E.warp(im, [[0, 0], [4, 0], [4, 3], [0, 3]], 4, 3).data], [...im.data]);
+});
+
+test('the page is what its sources build', () => {
+  execFileSync('python3', [at(dir + 'assemble.py').pathname, '--check']);
+});
+
+test('nothing is fetched and only settings are stored', () => {
+  assert.doesNotMatch(html, /<(?:script|link|img|iframe)[^>]+(?:src|href)="https?:/i);
+  assert.doesNotMatch(page, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|sessionStorage|indexedDB/);
+  assert.deepEqual(page.match(/localStorage\.setItem\([^;]+;/g), ['localStorage.setItem(KEY, JSON.stringify(O));']);
+  assert.match(page, /isEvalSupported: false/);
+});
+
+test('the script parses and every id it uses is on the page', () => {
+  assert.doesNotThrow(() => new vm.Script(page));
+  for (const [, id] of page.matchAll(/\$\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+test('registered on both hubs', () => {
+  assert.match(fs.readFileSync(at('document-automation/index.html'), 'utf8'), /href="scan-cropper\.html"/);
+  assert.match(fs.readFileSync(at('index.html'), 'utf8'), /Scan Cropper/);
+});

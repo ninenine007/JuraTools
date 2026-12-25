@@ -194,11 +194,16 @@ footer .cites{color:#71717a;}
         </div>
       </div>
       <div class="card-bd">
-        <input type="file" id="fileInput" accept="image/*" hidden>
+        <input type="file" id="fileInput" accept="image/*,application/pdf,.pdf" hidden>
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="เลือกภาพบัตร">
           <b id="dropTitle">ลากภาพหน้าบัตรมาวาง · คลิกเพื่อเลือกไฟล์ · หรือกด ⌘/Ctrl+V</b>
-          JPG / PNG จากเครื่องสแกนหรือกล้องมือถือ
-          <small>แนะนำสแกนที่ 300 dpi ขึ้นไป · ไฟล์ PDF หรือ HEIC (บน Chrome) ให้แปลงเป็น JPG ก่อน</small>
+          JPG / PNG / PDF จากเครื่องสแกนหรือกล้องมือถือ
+          <small>แนะนำสแกนที่ 300 dpi ขึ้นไป · ไฟล์ PDF จะเปิดใน Scan Cropper เพื่อตัดบัตรออกมาก่อน · HEIC (บน Chrome) ให้แปลงเป็น JPG ก่อน</small>
+        </div>
+
+        <div class="callout callout-info" id="pdfBox" hidden>
+          <b id="pdfName"></b><br>ต้องตัดบัตรออกจากหน้าสแกนก่อน กดปุ่มนี้เพื่อเปิดไฟล์ใน Scan Cropper แล้วส่งบัตรกลับมาที่หน้านี้
+          <div class="btn-row" style="margin-top:8px"><button class="btn btn-primary btn-sm" id="btnPdf">ตัดบัตรใน Scan Cropper →</button></div>
         </div>
 
         <div id="editorBox" hidden>
@@ -639,9 +644,38 @@ footer .cites{color:#71717a;}
     else sd.quad = autoDetect(sd) || insetQuad(sd, 0.1);
   }
 
+  // ── Scan Cropper: PDFs go there to be cut, cards come back ──
+  // Window to window with postMessage, so no picture is stored on the way.
+  const LOCAL = location.protocol === 'file:', ORIGIN = LOCAL ? '*' : location.origin;
+  let pdfs = [], cropper = null;
+  const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+  function offerPdf(files) {
+    pdfs = files; $('pdfName').textContent = files.map((f) => f.name).join(', '); $('pdfBox').hidden = false;
+  }
+  function openCropper() {
+    cropper = window.open('scan-cropper.html#from=id-copy', '_blank');
+    if (!cropper) toast('เบราว์เซอร์กันหน้าต่างใหม่ไว้ กรุณาอนุญาต pop-up ของหน้านี้');
+  }
+  async function takeCards(files) {
+    if (!Array.isArray(files) || !files.length) return;
+    const list = files.slice(0, 2), one = list.length === 1;
+    // one card fills the side being worked on; two are front, then back
+    const sides = one ? [S.sides[S.side].img ? (S.sides.front.img ? 'back' : 'front') : S.side] : ['front', 'back'];
+    if (sides.some((k) => S.sides[k].img) && !confirm('แทนภาพบัตรที่มีอยู่ด้วยภาพจาก Scan Cropper?')) return;
+    for (let i = 0; i < list.length; i++) await loadFile(list[i], sides[i]);
+    if (!one) { S.side = 'front'; paintAll(); }
+    $('pdfBox').hidden = true; pdfs = [];
+  }
+  window.addEventListener('message', (ev) => {
+    if ((!LOCAL && ev.origin !== location.origin) || !ev.data) return;
+    if (ev.data.jt === 'scan-cropper-ready' && ev.source === cropper && pdfs.length) cropper.postMessage({ jt: 'scan-cropper-files', files: pdfs }, ORIGIN);
+    if (ev.data.jt === 'id-copy-cards' && ev.source && (ev.source === cropper || ev.source === window.opener)) takeCards(ev.data.files);
+  });
+
   async function loadFile(file, side) {
     if (!file) return;
-    if (!/^image\//.test(file.type) && file.type) { toast('รองรับเฉพาะไฟล์ภาพ (JPG/PNG) — ไฟล์ PDF ให้แปลงเป็นภาพก่อน'); return; }
+    if (isPdf(file)) { offerPdf([file]); return; }
+    if (!/^image\//.test(file.type) && file.type) { toast('รองรับเฉพาะไฟล์ภาพ (JPG/PNG) และ PDF'); return; }
     const url = URL.createObjectURL(file);
     try {
       const im = new Image();
@@ -662,7 +696,7 @@ footer .cites{color:#71717a;}
       paintAll();
       announce('โหลดภาพ' + (side === 'front' ? 'หน้าบัตร' : 'หลังบัตร') + 'แล้ว');
     } catch (e) {
-      toast('เปิดไฟล์นี้ไม่ได้ — ถ้าเป็น HEIC หรือ PDF ให้แปลงเป็น JPG/PNG ก่อน');
+      toast('เปิดไฟล์นี้ไม่ได้ — ถ้าเป็น HEIC ให้แปลงเป็น JPG/PNG ก่อน');
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -1290,8 +1324,9 @@ footer .cites{color:#71717a;}
   document.addEventListener('drop', (ev) => {
     if (!ev.dataTransfer || !ev.dataTransfer.files.length) return;
     ev.preventDefault();
-    const files = [...ev.dataTransfer.files].filter((f) => /^image\//.test(f.type));
-    if (!files.length) { toast('รองรับเฉพาะไฟล์ภาพ (JPG/PNG)'); return; }
+    const all = [...ev.dataTransfer.files], pdfs = all.filter(isPdf), files = all.filter((f) => /^image\//.test(f.type));
+    if (pdfs.length) offerPdf(pdfs);
+    if (!files.length) { if (!pdfs.length) toast('รองรับเฉพาะไฟล์ภาพ (JPG/PNG) และ PDF'); return; }
     // two files dropped onto an empty page: first = front, second = back
     if (files.length >= 2 && !S.sides.front.img && !S.sides.back.img) { loadFile(files[0], 'front').then(() => loadFile(files[1], 'back')); return; }
     loadFile(files[0], S.side);
@@ -1352,6 +1387,7 @@ footer .cites{color:#71717a;}
   bind('pScale', 'page', 'scale', Number); bind('pFont', 'page', 'font'); bind('pNum', 'page', 'num');
   bind('pRound', 'page', 'round'); bind('pBorder', 'page', 'border'); bind('pGray', 'page', 'gray');
 
+  $('btnPdf').addEventListener('click', openCropper);
   $('btnDocx').addEventListener('click', exportDocx);
   $('btnClearAll').addEventListener('click', () => {
     if (!confirm('ล้างภาพบัตรทั้งสองด้าน ชื่อ วันที่ และข้อความที่แก้เอง? (การตั้งค่ารูปแบบยังอยู่)')) return;
@@ -1371,6 +1407,7 @@ footer .cites{color:#71717a;}
   buildFontSelect();
   paintControls();
   paintAll();
+  if (/from=scan-cropper/.test(location.hash) && window.opener) window.opener.postMessage({ jt: 'id-copy-ready' }, ORIGIN);
 })();
 </script>
 </body>
