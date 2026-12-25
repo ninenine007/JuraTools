@@ -1,0 +1,3 @@
+# Windows PowerShell and cmd files: keep the CRLF line endings and BOM as committed
+*.ps1 -text
+*.cmd -text

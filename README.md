@@ -19,7 +19,7 @@ Tools are grouped into collections, each with its own hub page:
 | `corpus-tools/` | Corpus Tools — Contract Concordance (KWIC, clause library, collocations, wordlist) over a corpus built locally from your own contracts |
 | `knowledge-base/` | Knowledge Base — reference pages: the company registration document map (แผนที่เอกสารทะเบียนบริษัท), linking events, data items and DBD/company documents; and stapler & staple matching (ตาราง Matching เครื่องเย็บและลวดเย็บ), with a quiz |
 | `utilities/` | Utilities — PDF organizer & search (merge, split, highlight, Thai-aware search; built from `_build/pdf-organizer/`), Thai line formatting, baht text, text sanitizer, subtitle converter, pro-rata allocation, rounding lab, percentages |
-| `tools/` | Local scripts — `srv-to-paragraphs`, and `contract-corpus` (the Python pipeline that builds the corpus file for Corpus Tools) |
+| `tools/` | Local scripts — `srv-to-paragraphs`, `contract-corpus` (the Python pipeline that builds the corpus file for Corpus Tools), and `pdf-to-image` (a Windows right-click menu that turns a PDF into PNG or JPG images) |
 | `mcp-server/` | MCP server exposing the document generators as callable tools — the browser tools stay the source of truth and their templates are extracted from them by `scripts/extract-templates.mjs` |
 
 Standalone tools (`ccc-default-interest.html`, `intestate-succession.html`, `copywork.html`, `marginalia.html`, `thai-writing-review.html`) live at the root next to `index.html`.
