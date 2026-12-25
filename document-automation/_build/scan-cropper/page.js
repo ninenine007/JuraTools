@@ -250,14 +250,27 @@
     });
     $('ov').innerHTML = h;
   }
+  // The page as large as the glass allows, with rulers in the page's own millimetres.
+  function fit() {
+    var pg = cur(); if (!pg) return;
+    var cs = getComputedStyle($('bed')), room = $('bed').clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 26;
+    var w = Math.max(200, Math.min(room, Math.max(360, innerHeight * .76) * pg.w / pg.h)), k = w / pg.w, h = pg.h * k;
+    $('view').style.width = $('rx').style.width = w + 'px'; $('ry').style.height = h + 'px'; $('bed').style.setProperty('--mm', k + 'px');
+    function marks(len, side) { for (var i = 0, o = '', step = k < 1 ? 100 : 50; i < len - 12; i += step) o += '<i style="' + side + ':' + i * k + 'px">' + i + '</i>'; return o; }
+    $('rx').innerHTML = marks(pg.w, 'left'); $('ry').innerHTML = marks(pg.h, 'top');
+  }
+  window.addEventListener('resize', fit);
+  function icon(n) { return '<svg class="ic"><use href="#i-' + n + '"/></svg>'; }
+
   function paintPage() {
-    var pg = cur(); $('pageCard').hidden = !pg; if (!pg) return;
+    var pg = cur(); document.body.classList.toggle('has-files', !!pg); $('pageCard').hidden = !pg; $('dropTitle').textContent = pg ? 'ลากไฟล์มาวางเพิ่มได้' : 'วางไฟล์สแกนลงบนกระจก'; if (!pg) return;
     $('tabs').innerHTML = S.pages.map(function (p, i) {
-      return '<button data-page="' + p.id + '" class="' + (p === pg ? 'on' : '') + '" aria-pressed="' + (p === pg) + '" title="' + esc(p.name) + '">หน้า ' + (i + 1) + ' <small>' + ofPage(p.id).length + ' ชิ้น</small></button>';
+      return '<button data-page="' + p.id + '" class="' + (p === pg ? 'on' : '') + '" aria-pressed="' + (p === pg) + '" title="' + esc(p.name) + '"><img src="' + p.view + '" alt="">หน้า ' + (i + 1) + ' <small>' + ofPage(p.id).length + ' ชิ้น</small></button>';
     }).join('');
     $('pgName').textContent = pg.name;
     $('pgSize').textContent = (pg.known ? '' : 'ประมาณ ') + mm([Math.round(pg.w), Math.round(pg.h)]) + (pg.src.pdf ? '' : ' · ' + Math.round(pg.dpi) + ' dpi');
     if ($('pgImg').src !== pg.view) $('pgImg').src = pg.view;
+    fit();
     $('ov').setAttribute('viewBox', '0 0 ' + pg.w + ' ' + pg.h);
     overlay(pg);
     $('view').classList.toggle('drawing', mode === 'draw');
@@ -284,9 +297,9 @@
         '<button class="it-img" data-act="zoom"' + d + ' aria-label="ขยายภาพชิ้นที่ ' + no + '"><img src="' + it.url + '" alt=""></button>' +
         '<div class="it-bd"><div class="it-hd"><label class="chk"><input type="checkbox" data-f="on"' + d + (it.on ? ' checked' : '') + '> <b>หน้า ' + (S.pages.indexOf(p) + 1) + ' ชิ้นที่ ' + no + '</b></label><span>' + (p.known || it.card ? '' : '≈ ') + mm(sizeOf(it)) + '</span></div>' +
         '<input type="text" data-f="name"' + d + ' value="' + esc(it.name) + '" placeholder="' + esc(names[i]) + '" aria-label="ชื่อไฟล์" autocomplete="off">' +
-        '<div class="btn-row"><button class="btn btn-ghost btn-sm" data-act="turn"' + d + ' title="หมุน 90°" aria-label="หมุน 90 องศา">⟳ 90°</button>' +
+        '<div class="btn-row"><button class="btn btn-ghost btn-sm" data-act="turn"' + d + ' title="หมุน 90°" aria-label="หมุน 90 องศา">' + icon('turn') + '90°</button>' +
         '<button class="btn btn-ghost btn-sm" data-act="edit"' + d + '>แก้กรอบ</button>' +
-        '<button class="btn btn-ghost btn-sm" data-act="up"' + d + ' title="เลื่อนลำดับขึ้น" aria-label="เลื่อนลำดับขึ้น"' + (i && S.items[i - 1].page === it.page ? '' : ' disabled') + '>↑</button>' +
+        '<button class="btn btn-ghost btn-sm" data-act="up"' + d + ' title="เลื่อนลำดับขึ้น" aria-label="เลื่อนลำดับขึ้น"' + (i && S.items[i - 1].page === it.page ? '' : ' disabled') + '>' + icon('up') + '</button>' +
         '<label class="chk" title="ใช้ขนาดบัตรจริง 85.6 × 54 มม."><input type="checkbox" data-f="card"' + d + (it.card ? ' checked' : '') + '> บัตร</label></div></div></article>';
     }).join('');
     if (keep) { var e = $('list').querySelector('[data-f="name"][data-id="' + keep[0] + '"]'); if (e) { e.focus(); e.setSelectionRange(keep[1], keep[1]); } }

@@ -7,7 +7,7 @@ python3 assemble.py --check
 ```
 
 Edit `page.src.html`, `page.js` or `scan-engine.js`, never the assembled page. pdf.js is
-shared with `../stamp-receipt-splitter/assets/`.
+shared with `../stamp-receipt-splitter/assets/`. `assets/` holds IBM Plex Sans Thai (OFL), embedded by `assemble.py`.
 
 ## How it works
 

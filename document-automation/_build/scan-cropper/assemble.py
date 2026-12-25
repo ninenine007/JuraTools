@@ -7,6 +7,7 @@
 Inlines into page.src.html: page.js, the engine and pdf.js 3.11.174 (legacy build,
 Apache-2.0, shared with stamp-receipt-splitter), so the page works opened from disk, offline (House Style §1).
 """
+import base64
 import hashlib
 import re
 import sys
@@ -30,8 +31,16 @@ def js(path: str) -> str:
     return re.sub(r"\n?//# sourceMappingURL=\S+\s*$", "", text)
 
 
+# IBM Plex Sans Thai (OFL), so that Thai looks the same on every computer
+RANGES = {"thai": "U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC", "latin": "U+0000-00FF,U+2000-200B,U+200E-206F,U+2190-2193,U+2212"}
+fonts = "\n".join(
+    f'@font-face{{font-family:"Plex Thai";font-weight:{w};font-display:swap;unicode-range:{r};src:url(data:font/woff2;base64,'
+    + base64.b64encode((HERE / f"assets/ibm-plex-sans-thai-{s}-{w}-normal.woff2").read_bytes()).decode() + ') format("woff2");}'
+    for w in (400, 600, 700) for s, r in RANGES.items())
+
 page = (HERE / "page.src.html").read_text(encoding="utf-8")
 parts = {
+    "__FONT_CSS__": fonts,
     "__ENGINE_JS__": js("scan-engine.js"),
     "__PDF_WORKER_JS__": js("../stamp-receipt-splitter/assets/pdf.worker.min.js"),
     "__PDF_JS__": js("../stamp-receipt-splitter/assets/pdf.min.js"),
