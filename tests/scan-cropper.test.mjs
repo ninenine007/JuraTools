@@ -70,6 +70,22 @@ test('a lid half open: light fading across the glass is not a piece', () => {
   const r = E.find(im); assert.equal(r.quads.length, 1); near(r.quads[0], p);
 });
 
+// White as the lid, so all that shows is a dark line down the right side of each sheet.
+const lone = (x, y, h) => ({ cx: x, cy: y + h / 2, w: .6, h, rgb: [215, 215, 215] });
+const words = (cx, cy, w, h) => ({ cx, cy, w, h, rgb: [40, 60, 90], lines: h > 9 });
+
+test('two sheets as white as the lid come out as two, from one edge each', () => {
+  const text = [30, 60, 100].flatMap((y) => [words(50, y, 24, 3), words(95, y + 12, 16, 3), words(190, y, 30, 3), words(230, y + 14, 12, 3), words(170, y + 25, 10, 3)]);
+  const r = E.find(scan(300, 200, 253, [lone(130, 15, 160), lone(262, 12, 175), ...text]));
+  assert.equal(r.quads.length, 2); assert.equal(r.lone, 2);
+  near(r.quads[0], { cx: 81.5, cy: 95, w: 97, h: 160 }, 4); near(r.quads[1], { cx: 211, cy: 99.5, w: 102, h: 175 }, 4);
+});
+
+test('writing with no edge at all is one block', () => {
+  const r = E.find(scan(200, 150, 253, [30, 45, 60, 75].flatMap((y) => [words(60, y, 30, 11), words(100, y, 30, 11)])));
+  assert.equal(r.quads.length, 1); assert.equal(r.loose, 1);
+});
+
 test('solid pieces laid neatly in a row come apart', () => {
   const p = [35, 86.2, 137.4].map((cx) => ({ cx, cy: 50, w: 50, h: 60, rgb: [190, 60, 60] }));
   for (const bg of [8, 253]) { const r = E.find(scan(175, 100, bg, p)); assert.equal(r.quads.length, 3); r.quads.forEach((q, i) => near(q, p[i])); }
