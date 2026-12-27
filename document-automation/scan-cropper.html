@@ -669,7 +669,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   // the lines there are, two parallel ones or two that meet, and each is judged by how much
   // of its four sides has a line under it. Lines alone are poor proof, so a sheet of a size
   // that paper comes in is believed on two sides, and any other only on nearly all four.
-  function sheets(hair, ink, w, h, keep) {
+  function sheets(hair, ink, w, h, keep, blocked) {
     function mark(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h && ink[y * w + x]; }
     // A row of print answers as a line too, but it has gaps, and ink a millimetre to the side.
     function print(l) {
@@ -716,7 +716,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       var c = Math.cos(t), s = Math.sin(t), P = function (u, v) { return [u * c - v * s, u * s + v * c]; }, A = P(u0, v0), B = P(u1, v0), C = P(u1, v1), D = P(u0, v1);
       if ([A, B, C, D].some(function (p) { return p[0] < -PX || p[1] < -PX || p[0] > w + PX || p[1] > h + PX; })) return;
       var S = [backed(A[0], A[1], D[0], D[1]), backed(B[0], B[1], C[0], C[1]), backed(A[0], A[1], B[0], B[1]), backed(D[0], D[1], C[0], C[1])], F = S, sum;
-      if (F.some(function (f) { return f.cut > 0.12; })) return;    // it would cut through print
+      if (F.some(function (f) { return f.cut > 0.12; }) || F[0].cut + F[1].cut + F[2].cut + F[3].cut > 0.16) return;    // it would cut through print
       S = F.map(function (f) { return f.on; }); sum = S[0] + S[1] + S[2] + S[3];
       var three = S.filter(function (x) { return x > 0.3; }).length > 2;
       var known = common(u1 - u0, v1 - v0), lone = known && F.some(function (f) { return f.on > 0.93 && f.dark > 6; }) ? 0.8 : 0;   // one whole dark side will do if (known ? sum < 1.5 && !lone : !(sum > 3.2 && three)) return;
@@ -730,6 +730,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
           if (backed(a[0] + 2.5 * x, a[1] + 2.5 * y, a[0] + 8.5 * x, a[1] + 8.5 * y).on > 0.6) runs++;
         });
       });
+      if (runs && sum < 1.5) return;               // the one side it rests on is part of a longer one
       found.push({ runs: runs, t: t, u0: u0, u1: u1, v0: v0, v1: v1, side: S, known: known, held: sum + (known ? 1.5 : 0) + lone, both: twin(F[0], F[1]) + twin(F[2], F[3]), area: (u1 - u0) * (v1 - v0) });
     }
     // Would the sheet lie on the wrong side of its dark edge? `side`: + along the line's own normal.
@@ -776,6 +777,51 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       if (!on.length) { out.push(r); return; }
       // print can make a neat box too: the sheet round it wins if it is nearly as well backed
       if (on.every(function (o) { return r.area > 1.25 * o.area && r.rank > o.rank - 0.9 && o.q.every(function (p) { return inside(r.q, p[0], p[1]); }); })) out = out.filter(function (o) { return on.indexOf(o) < 0; }).concat(r);
+    });
+    // One long dark side and nothing else: paper as white as the lid. The line gives that side
+    // and its two ends; the far side is put just past the last of the print, before the next sheet.
+    function clear(l, n) {                         // no ink for 3 mm on the outside: a line in a table has some
+      var c = Math.cos(l.t), s = Math.sin(l.t), k = 0, all = 0;
+      for (var a = l.a + 10; a < l.b - 10; a += 2) for (var o = 6; o < 15; o += 2, all++) if (mark(l.x + c * a - n[0] * o, l.y + s * a - n[1] * o)) k++;
+      return k < 0.01 * all;
+    }
+    function bare(l, n) {                          // nor is there print right along it on the inside: a row of text is no edge
+      var c = Math.cos(l.t), s = Math.sin(l.t), k = 0, all = 0;
+      for (var a = l.a; a <= l.b; a += 3, all++) for (var o = 5; o <= 8; o++) if (mark(l.x + c * a + n[0] * o, l.y + s * a + n[1] * o)) { k++; break; }
+      return k < 0.15 * all;
+    }
+    var edges = [];
+    lines.forEach(function (l) {
+      var k = level(l.t); if (l.dark < 6 || l.b - l.a < 70 * PX || !lean[k]) return;
+      var n = across(l), f = lean[k] > 0 ? 1 : -1; n = [n[0] * f, n[1] * f]; if (clear(l, n) && bare(l, n)) edges.push({ l: l, n: n, out: l.x * n[0] + l.y * n[1] });
+    });
+    edges.sort(function (a, b) { return a.out - b.out; });                  // from the outside in
+    edges.forEach(function (e) {
+      var l = e.l, n = e.n, c = Math.cos(l.t), s = Math.sin(l.t), mid = (l.a + l.b) / 2, full = blocked.concat(out.map(function (o) { return o.q; }));
+      function at(a, o) { return [l.x + c * a + n[0] * o, l.y + s * a + n[1] * o]; }
+      function on(q, a, o) { var p = at(a, o); return inside(q, p[0] / PX, p[1] / PX); }
+      // Already somebody's side? A frame that holds only a part of the line was a poor guess and gives way.
+      full = full.filter(function (q) { return q.solid || on(q, l.a + 5 * PX, 2 * PX) === on(q, l.b - 5 * PX, 2 * PX); });
+      // nor the near side of something solid just beyond it
+      if ([l.a + 5 * PX, mid, l.b - 5 * PX].some(function (a) { return [-4, -2.5, -1].some(function (o) { return full.some(function (q) { return q.solid && on(q, a, o * PX); }); }); })) return;
+      if (full.some(function (q) { return [l.a + 5 * PX, mid, l.b - 5 * PX].every(function (a) { return on(q, a, -3 * PX); }); })) return;
+      function taken(a, o) { return full.some(function (q) { return on(q, a, o); }); }
+      if (taken(mid, 2 * PX) || taken(l.a + 5 * PX, 2 * PX) || taken(l.b - 5 * PX, 2 * PX)) return;
+      var last = 0, stop = 1e9;
+      edges.forEach(function (o) {                 // the next sheet along
+        var m = at(mid, 0), d = (o.l.x - m[0]) * n[0] + (o.l.y - m[1]) * n[1], u = (o.l.x - m[0]) * c + (o.l.y - m[1]) * s;
+        if (d > 20 * PX && Math.abs(u) < (o.l.b - o.l.a + l.b - l.a) / 2) stop = Math.min(stop, d);
+      });
+      for (var o = 5; o < stop - 2 * PX && o - last < 40 * PX; o++) {
+        var p = at(mid, o); if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h || taken(mid, o)) break;
+        for (var a = l.a, run = 0, got = 0; a < l.b; a++) { p = at(a, o); run = mark(p[0], p[1]) ? run + 1 : 0; if (run > got) got = run; }
+        if (got > 5) last = o;                    // a stroke, not dust
+      }
+      if (last < 20 * PX) return;
+      last = Math.min(last + 5 * PX, stop - 2 * PX);
+      var U = l.x * c + l.y * s, V = -l.x * s + l.y * c, dn = -n[0] * s + n[1] * c > 0 ? 1 : -1;
+      var z = { t: l.t, u0: U + l.a, u1: U + l.b, v0: dn > 0 ? V : V - last, v1: dn > 0 ? V + last : V, side: dn > 0 ? [0, 0, 1, 0] : [0, 0, 0, 1], lone: true };
+      z.q = quadOf(z); out.push(z);
     });
     return out;
   }
@@ -1010,15 +1056,38 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
         return !taken.some(function (o) { var c = centre(o); return o.solid && inside(q, c[0], c[1]); });   // a seam or a shadow round something solid
       }));
     }
-    var guessed = 0;
+    var guessed = 0, lone = 0, loose = 0;
     // Print left over with no sheet round it: look for one by its faintest edges.
-    if (white && quads.some(function (q) { return !q.solid && Math.min.apply(0, size(q)) < 48; })) {
-      var firm = quads.filter(function (q) { return q.solid || q.sheet && usual(size(q), 2.5); }), F = faint(img);
-      sheets(F, M.ink, w, h, function (l) { return !firm.some(function (q) { return inside(q, l.x / PX, l.y / PX); }); }).forEach(function (r) {
+    function outside(list) {                       // what is written off all of these frames
+      var m = M.strong.slice(), n = 0, i;
+      for (i = 0; i < m.length; i++) if (m[i]) { if (list.some(function (q) { return inside(q, (i % w) / PX, ((i / w) | 0) / PX); })) m[i] = 0; else n++; }
+      m.n = n; return m;
+    }
+    if (white && outside(quads.filter(function (q) { return q.solid || Math.min.apply(0, size(q)) >= 48; }).map(function (q) {
+      var c = centre(q); return q.map(function (p) { return [p[0] + (p[0] > c[0] ? 1.5 : -1.5), p[1] + (p[1] > c[1] ? 1.5 : -1.5)]; });
+    })).n > 400) {
+      // a small dark patch may be ink on the sheet, such as a word gone over or a ringed number
+      var firm = quads.filter(function (q) { return q.solid && Math.min.apply(0, size(q)) > 25 || q.sheet && usual(size(q), 2.5); }), F = faint(img);
+      sheets(F, M.ink, w, h, function (l) { return !firm.some(function (q) { return inside(q, l.x / PX, l.y / PX); }); }, firm).forEach(function (r) {
         var q = quadOf(settle(img, r));
-        if (firm.some(function (o) { return shared(o, q) > 0.1 || shared(q, o) > 0.1; })) return;
+        if (firm.some(function (o) { return (o.solid || !r.lone) && (shared(o, q) > 0.1 || shared(q, o) > 0.1); })) return;
         quads = quads.filter(function (o) { return shared(o, q) < 0.3; }).concat([q]);
-        if (r.known && Math.min.apply(0, r.side) < 0.3) guessed++;
+        q.sheet = true; if (r.lone) { lone++; q.lone = true; } else if (r.known && Math.min.apply(0, r.side) < 0.3) guessed++;
+      });
+    }
+    // Still no sheet: a page of writing comes out as one block of it, not as a frame for every word.
+    var bits = quads.filter(function (q) { return white && !q.solid && !q.lone && !(q.sheet && usual(size(q), 2.5)) && Math.min.apply(0, size(q)) < 45; });
+    var rest = quads.filter(function (q) { return q.solid && Math.min.apply(0, size(q)) > 25 || q.sheet && usual(size(q), 2.5) || q.lone; });
+    var left = white ? outside(rest) : null;
+    if (left && left.n > 400) {
+      var K = label(spread(left, w, h, 6 * PX, 1), w, h, 1), box = {};
+      for (i = 0; i < left.length; i++) if (left[i]) { var b = box[K.lab[i]] || (box[K.lab[i]] = [1e9, 1e9, 0, 0, 0]), bx = i % w, by = (i / w) | 0; b[4]++; if (bx < b[0]) b[0] = bx; if (by < b[1]) b[1] = by; if (bx > b[2]) b[2] = bx; if (by > b[3]) b[3] = by; }
+      Object.keys(box).forEach(function (id) {
+        var n = box[id][4], b = box[id].slice(0, 4).map(function (v, i) { return Math.min(i % 2 ? h : w, Math.max(0, v + (i < 2 ? -3 : 3) * PX)) / PX; }), q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+        var on = quads.filter(function (o) { return rest.indexOf(o) < 0 && shared(o, q) > 0.5; }), few = bits.filter(function (o) { return on.indexOf(o) >= 0; }).length;
+        if (on.length ? few < 3 : n < 400 || b[2] - b[0] < 20 || b[3] - b[1] < 20) return;
+        if (rest.some(function (o) { return shared(o, q) > 0.1 || shared(q, o) > 0.1; })) return;
+        quads = quads.filter(function (o) { return on.indexOf(o) < 0; }).concat([q]); loose++;
       });
     }
     var lit = 0;
@@ -1043,7 +1112,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
       var c = centre(q), s = size(q);
       return !quads.some(function (o, j) { var z = size(o); return j !== i && z[0] * z[1] > s[0] * s[1] && inside(o, c[0], c[1]); });
     });
-    return { dark: M.dark, kind: M.kind, glare: glare, guessed: guessed, quads: readingOrder(quads.map(upright)) };
+    return { dark: M.dark, kind: M.kind, glare: glare, guessed: guessed, lone: lone, loose: loose, quads: readingOrder(quads.map(upright)) };
   }
 
   // A box drawn by hand: pull it in to what lies inside, unless that is only a small part of it
@@ -1364,7 +1433,7 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
   }
   function detect(pg) {
     return needWork(pg).then(function () { return ask({ cmd: 'find', gap: pg.gap }); }).then(function (r) {
-      pg.kind = r.kind; pg.glare = r.glare; pg.guessed = r.guessed; return previews(r.quads.map(function (q) { return make(pg, q); }));
+      pg.kind = r.kind; pg.glare = r.glare; pg.guessed = r.guessed; pg.lone = r.lone; pg.loose = r.loose; return previews(r.quads.map(function (q) { return make(pg, q); }));
     }).then(function (l) { setPage(pg, l); });
   }
 
@@ -1454,6 +1523,8 @@ footer{text-align:center;font-size:13px;color:var(--soft);padding:20px 20px 40px
     if (pg.kind === 'white') tips.push('พื้นหลังสีขาว: กระดาษขาวหาจากเงาบาง ๆ ที่ขอบ ถ้ากรอบชิดข้อความแทนขอบกระดาษ ให้วาดกรอบเอง หรือสแกนใหม่แบบเปิดฝา');
     if (pg.kind === 'dark') tips.push('พื้นหลังสีดำ: ของสีดำอาจกลืนกับพื้น และแสงรั่วที่ขอบกระจกอาจทำให้ชิ้นใกล้ขอบติดกัน ตรวจกรอบให้ครบ');
     if (pg.guessed) tips.push('มี ' + pg.guessed + ' ชิ้นที่เห็นขอบไม่ครบทุกด้าน จึงใช้ขนาดกระดาษมาตรฐานช่วยวางกรอบ ตรวจก่อนส่งออก');
+    if (pg.lone) tips.push('มี ' + pg.lone + ' แผ่นที่ขาวเท่าฝาเครื่องจนเห็นขอบแค่ด้านเดียว ด้านตรงข้ามจึงวางตามข้อความ ถ้าต้องการเต็มแผ่น ให้ลากขอบเพิ่ม หรือสแกนแบบเปิดฝา');
+    if (pg.loose) tips.push('มีข้อความที่ไม่เห็นขอบกระดาษเลย จึงใส่กรอบรอบข้อความทั้งก้อนแทน');
     if (pg.glare) tips.push('มีแสงรั่วที่ขอบกระจก และไม่ได้ใส่กรอบให้บริเวณนั้น ถ้ามีชิ้นงานอยู่ตรงนั้น ให้วาดกรอบเอง');
     if (pg.kind === 'colour') tips.push('พื้นหลังสี: ใช้กระดาษรองสีเดียวให้เต็มกระจกจะแม่นที่สุด');
     $('pgTip').innerHTML = tips.map(esc).join('<br>');

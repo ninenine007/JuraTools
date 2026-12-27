@@ -21,7 +21,9 @@ shared with `../stamp-receipt-splitter/assets/`. `assets/` holds IBM Plex Sans T
    Fainter sheets, two or three levels off the lid, are looked for where print is left over
    with no sheet round it (`faint`, `sheets`): lines averaged over 5 mm, built into
    rectangles, and believed on little proof only at a size paper comes in (`SHEETS`).
-   The page then says that a frame was placed by size.
+   The page then says that a frame was placed by size. Paper exactly as white as the lid
+   shows one dark side at most: that line is taken as a sheet of its height, as wide as the
+   writing on it. Writing with no edge at all comes out as one block.
    Off white, a second opinion spreads in from the rim over all that changes gradually
    (`flood`), which copes with light fading across the glass. The better outlined frame wins.
 3. **Two pieces joined** are cut along an almost empty straight line, but only when the
@@ -34,7 +36,7 @@ shared with `../stamp-receipt-splitter/assets/`. `assets/` holds IBM Plex Sans T
 
 ## Accuracy
 
-Counted in Chromium on 32 pages from one TOSHIBA e-STUDIO2521AC, kept outside the repo. A
+Counted in Chromium on 33 pages from one TOSHIBA e-STUDIO2521AC, kept outside the repo. A
 piece counts when its frame needs no change. **The rules were tuned on these same pages**, so
 expect less on others.
 
@@ -47,6 +49,7 @@ expect less on others.
 | A5 sheet or note, lid down and up (7) | 7 of 7, also with the lid half open |
 | Staple boxes, lid up (2) | 17 of 18: one is as black as the background |
 | Cards and forms, lid up (3) | 20 of 23: light leaking in joined two cards and hid a ruler |
+| Two handwritten sheets as white as the lid (1) | 2 of 2; the far side follows the writing, not the paper |
 | Scanned in pure black and white (5) | 3 of 5: white on white leaves no edge at all |
 | Three background colours at once (1) | 6 of 10 |
 

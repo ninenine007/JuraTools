@@ -197,7 +197,7 @@
   }
   function detect(pg) {
     return needWork(pg).then(function () { return ask({ cmd: 'find', gap: pg.gap }); }).then(function (r) {
-      pg.kind = r.kind; pg.glare = r.glare; pg.guessed = r.guessed; return previews(r.quads.map(function (q) { return make(pg, q); }));
+      pg.kind = r.kind; pg.glare = r.glare; pg.guessed = r.guessed; pg.lone = r.lone; pg.loose = r.loose; return previews(r.quads.map(function (q) { return make(pg, q); }));
     }).then(function (l) { setPage(pg, l); });
   }
 
@@ -287,6 +287,8 @@
     if (pg.kind === 'white') tips.push('พื้นหลังสีขาว: กระดาษขาวหาจากเงาบาง ๆ ที่ขอบ ถ้ากรอบชิดข้อความแทนขอบกระดาษ ให้วาดกรอบเอง หรือสแกนใหม่แบบเปิดฝา');
     if (pg.kind === 'dark') tips.push('พื้นหลังสีดำ: ของสีดำอาจกลืนกับพื้น และแสงรั่วที่ขอบกระจกอาจทำให้ชิ้นใกล้ขอบติดกัน ตรวจกรอบให้ครบ');
     if (pg.guessed) tips.push('มี ' + pg.guessed + ' ชิ้นที่เห็นขอบไม่ครบทุกด้าน จึงใช้ขนาดกระดาษมาตรฐานช่วยวางกรอบ ตรวจก่อนส่งออก');
+    if (pg.lone) tips.push('มี ' + pg.lone + ' แผ่นที่ขาวเท่าฝาเครื่องจนเห็นขอบแค่ด้านเดียว ด้านตรงข้ามจึงวางตามข้อความ ถ้าต้องการเต็มแผ่น ให้ลากขอบเพิ่ม หรือสแกนแบบเปิดฝา');
+    if (pg.loose) tips.push('มีข้อความที่ไม่เห็นขอบกระดาษเลย จึงใส่กรอบรอบข้อความทั้งก้อนแทน');
     if (pg.glare) tips.push('มีแสงรั่วที่ขอบกระจก และไม่ได้ใส่กรอบให้บริเวณนั้น ถ้ามีชิ้นงานอยู่ตรงนั้น ให้วาดกรอบเอง');
     if (pg.kind === 'colour') tips.push('พื้นหลังสี: ใช้กระดาษรองสีเดียวให้เต็มกระจกจะแม่นที่สุด');
     $('pgTip').innerHTML = tips.map(esc).join('<br>');
