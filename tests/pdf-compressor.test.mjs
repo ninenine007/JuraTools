@@ -100,6 +100,23 @@ test('pages are sorted, leaning towards keeping colour and pale marks', () => {
   assert.equal(rows[125].length / 2, 55, 'while the type inside it survives');
 });
 
+test('the flaws of a colour scan are not taken for colour', () => {
+  const kind = (draw) => E.classify(sheet({ draw }), 150), each = (f) => (px, w, h, d) => { const s = d.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) d[(y * w + x) * 3 + c] = f(s, x, y, c, w, h); };
+  assert.equal(kind(each((s, x, y, c, w) => s[(y * w + Math.min(w - 1, Math.max(0, x + 1 - c))) * 3 + c])), 'text', 'channels a pixel apart');
+  assert.equal(kind(each((s, x, y, c, w, h) => s[(y * w + x) * 3 + c] * (1 - [.12, .24, .42][c] * Math.exp(-Math.min(x, y, w - x, h - y) / 120)))), 'text', 'paper browned at its edges');
+  assert.equal(kind(each((s, x, y, c, w) => x < 45 ? [30, 70, 140][c] : s[(y * w + x) * 3 + c])), 'text', 'a blue lid showing at the side');
+  assert.equal(kind(each((s, x, y, c, w) => (x % 97 < 4 && y % 131 < 4 ? [.88, .76, .58][c] : 1) * s[(y * w + x) * 3 + c])), 'text', 'spots of age');
+  assert.equal(kind((px) => { for (let y = 700; y < 703; y++) for (let x = 200; x < 420; x++) px(x, y, [210, 50, 50]); }), 'colour', 'but a thin red line is');
+  assert.equal(kind((px) => { for (let y = 300; y < 600; y++) for (let x = 150; x < 700; x++) if ((x + y) % 5) px(x, y, [255, 160, 205]); }), 'colour', 'and marker is colour, not a photo');
+});
+
+test('page numbers are read as people type them', () => {
+  const p = (s) => { const r = E.parsePages(s, 60); return [r.pages, r.bad]; };
+  assert.deepEqual(p('3, 1-2 ,๕๙–๖๐'), [[1, 2, 3, 59, 60], []]);
+  assert.deepEqual(p('5 ถึง 4 7'), [[4, 5, 7], []]);
+  assert.deepEqual(p('0, 61, 58-61, x, 9'), [[9], ['0', '61', '58-61', 'x']]);
+});
+
 test('PNG row filters are undone', () => {
   assert.deepEqual([...E.unpredict(Uint8Array.of(1, 5, 1, 1, 2, 1, 1, 1, 4, 1, 0, 0), 3, 3, 1, 15)], [5, 6, 7, 6, 7, 8, 7, 7, 8]);
   assert.equal(E.unpredict(new Uint8Array(12), 3, 3, 1, 2), null);

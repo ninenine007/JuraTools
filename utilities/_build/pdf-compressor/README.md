@@ -13,9 +13,14 @@ pdf-lib and the Anuphan typeface are shared with `../pdf-organizer/vendor/`.
 1. **Only the picture is swapped.** A page counts as a scan when exactly one image covers over
    80% of it (`survey`). That image object is replaced; the OCR text, links and bookmarks are
    the original ones. Any other page is left as it was, and the page says why.
-2. **Each page is sorted** (`classify`): colour, tone (photos, grey panels), faint marks
-   (pencil) or text. Calling a text page “colour” costs size, the reverse loses something, so
-   every test leans towards colour. The user can override any page.
+2. **Each page is sorted** (`classify`): tone (photos, grey panels), colour, faint marks
+   (pencil) or text. Before colour is looked for, the ordinary flaws of a colour scan are
+   discounted: red and blue are laid back over green (`align`), paper may be browner in places,
+   small spots do not add up, and bands along a side of the sheet (lid, shadow) are left out.
+   One setting says what is then kept in colour: colour, pictures and faint marks; pictures
+   only; or nothing.
+   Pages are overridden one at a time or in bulk, across files: click and Shift-click, by
+   reason, or by page number. Only pages in view can be selected, and a bulk change can be undone.
 3. **Text pages** are averaged down to 400 DPI, cut to black and white at 150 of 255 relative
    to the paper around each spot, cleared of marks under 20 pixels at 600 DPI (0.036 mm²), and
    stored as CCITT Group 4.
@@ -37,4 +42,6 @@ Compared on one 30-page 600 DPI grey scan of a Thai law book, kept outside the r
 
 JPEG 2000, CMYK, indexed and masked images are left alone, as are pages built from several
 images. CCITT and JBIG2 pages are already black and white, and are left alone too.
-The colour and faint-mark thresholds were tuned on drawn test pages, not on a range of real scans.
+The colour and faint-mark thresholds were tuned on 21 pages made from one real scan with stamps,
+pen, marker, photos and scanner flaws drawn in, not on a range of real colour scans.
+Pen in very dark blue is read as black.
