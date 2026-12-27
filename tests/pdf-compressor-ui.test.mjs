@@ -87,7 +87,7 @@ test('several files go into one ZIP; same names, unchanged and locked files are 
   await page.setInputFiles('#file', [file('b/book.pdf'), file('typed.pdf'), file('locked.pdf'), file('note.txt')]); await page.waitForFunction(() => document.querySelectorAll('.file').length === 4); await done();
   assert.match(await page.textContent('#notice'), /ข้าม 1 ไฟล์/);
   assert.match(await page.locator('.file').nth(3).locator('.warn').textContent(), /ล็อก/);
-  assert.match(await page.locator('.file').nth(2).locator('.note').textContent(), /คงเดิม/);
+  assert.match(await page.locator('.file').nth(2).locator('> .note').textContent(), /คงเดิม/);
   assert.ok(await page.isVisible('#zipNote'));
   await shot('several');
   assert.equal(await save(() => page.click('#save')), 'compressed-pdfs.zip');
@@ -96,6 +96,45 @@ test('several files go into one ZIP; same names, unchanged and locked files are 
   assert.deepEqual(Object.keys(got), ['book-compressed.pdf', 'book-compressed (2).pdf', 'typed.pdf']);
   assert.ok(got['typed.pdf'].equals(fs.readFileSync(file('typed.pdf'))));
   assert.equal((await inspect(got['book-compressed (2).pdf']))[0][0], '/CCITTFaxDecode');
+});
+
+test('many pages, in several files, are changed in one go and put back in one go', async () => {
+  await page.click('#clear');
+  await page.setInputFiles('#file', [file('book.pdf'), file('b/book.pdf')]); await page.waitForFunction(() => document.querySelectorAll('.file').length === 2); await done();
+  const chips = (n) => page.locator('.file').nth(n).locator('.chips .chip').allTextContents(), bar = () => page.textContent('#barText');
+  const pic = (f, n) => page.locator('.file').nth(f).locator('.pages li').nth(n - 1).locator('.pic');
+  assert.deepEqual(await chips(0), ['ทุกหน้า 3', 'ตัวหนังสือ 2', 'พบสี 1']);
+  // Shift reaches across files and passes over the page that cannot be changed
+  await pic(0, 2).click(); await pic(1, 1).click({ modifiers: ['Shift'] });
+  assert.equal(await bar(), 'เลือก 3 หน้า จาก 2 ไฟล์'); await shot('batch');
+  await pic(1, 1).click(); assert.equal(await bar(), 'เลือก 2 หน้า');
+  await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#bar'));
+  // By reason, in both files
+  for (const n of [0, 1]) await page.locator('.file').nth(n).locator('.chip', { hasText: 'พบสี' }).click();
+  await page.click('[data-mode=bw]'); assert.equal(await bar(), 'เปลี่ยน 2 หน้าเป็นขาวดำแล้ว'); await done();
+  assert.deepEqual([(await why(0))[2], (await why(1))[2]], ['ขาวดำ', 'ขาวดำ']);
+  assert.deepEqual(await chips(1), ['ทุกหน้า 3', 'ตัวหนังสือ 2', 'พบสี 1', 'แก้เองแล้ว 1']);
+  await page.click('#undo'); await done();
+  assert.deepEqual([(await why(0))[2], (await why(1))[2]], ['สีหรือเทา: พบสี', 'สีหรือเทา: พบสี']); assert.ok(await page.isHidden('#bar'));
+  // By number; what cannot be selected is named
+  const first = page.locator('.file').first(), range = first.locator('.range input');
+  await range.fill('๒-4, 9'); await range.press('Enter');
+  assert.equal(await bar(), 'เลือก 2 หน้า'); assert.equal(await first.locator('.bad').textContent(), 'ไม่มีหน้า 9 (ไฟล์นี้มี 4 หน้า)\nหน้า 4 เปลี่ยนไม่ได้ จึงไม่ได้เลือก');
+  await page.click('[data-mode=keep]'); await done();
+  assert.deepEqual((await why(0)).slice(0, 3), ['ขาวดำ: ตัวหนังสือ', 'คงเดิม', 'คงเดิม']);
+  // Pages out of sight are never changed
+  await first.locator('.chip', { hasText: 'ทุกหน้า' }).click(); await first.locator('summary').click(); await page.waitForSelector('#bar', { state: 'hidden' });
+  await first.locator('summary').click(); await first.locator('.chip', { hasText: 'แก้เองแล้ว' }).click(); await page.click('[data-mode=auto]'); await done();
+  assert.equal(await page.locator('.changed').count(), 0);
+});
+
+test('one setting says when colour is kept', async () => {
+  await page.check('[name=keep][value=pictures]'); await page.waitForFunction(() => !document.querySelector('#save').disabled);
+  assert.equal((await why(0))[2], 'ขาวดำ: พบสี');
+  await page.click('#defaults'); await page.waitForFunction(() => !document.querySelector('#save').disabled);
+  assert.equal((await why(0))[2], 'สีหรือเทา: พบสี');
+  await page.keyboard.press('Escape');
+  await page.locator('.file .chip').first().click();
 });
 
 test('fits a phone, remembers settings, never touches the network', async () => {

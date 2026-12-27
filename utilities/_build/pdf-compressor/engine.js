@@ -163,34 +163,110 @@
   }
 
   // ── What kind of page is it? ────────────────────────────
-  // Wrongly calling a page “colour” costs size; wrongly calling it “text” loses something.
-  // So every test leans towards colour. Measured at about 100 DPI on the page as scanned.
+  // tone (a picture) > colour > faint (pencil) > text, measured at about 100 DPI in 2 mm cells.
+  // Colour scans of plain type are never quite colourless: the three channels sit a hair
+  // apart, paper browns towards its edges, spots of age are brown, the lid shows at the rim.
+  // Each of those is discounted below; what is left is colour somebody put there.
+  function blur(d, W, H, n) {                                       // 5 × 5 mean, 1.3 mm
+    var t = new Float32Array(d.length), out = new Uint8ClampedArray(d.length), x, y, c, k, s;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) for (c = 0; c < n; c++) { for (s = 0, k = -2; k < 3; k++) s += d[(y * W + Math.min(W - 1, Math.max(0, x + k))) * n + c]; t[(y * W + x) * n + c] = s; }
+    for (y = 0; y < H; y++) for (x = 0; x < W * n; x++) { for (s = 0, k = -2; k < 3; k++) s += t[Math.min(H - 1, Math.max(0, y + k)) * W * n + x]; out[y * W * n + x] = s / 25; }
+    return out;
+  }
+  // Lay red and blue back over green. Scanners read the three a moment apart, which leaves a
+  // coloured edge on black type. One small shift for the whole page, by least squares.
+  function align(d, W, H) {
+    var out = d;
+    [0, 2].forEach(function (c) {
+      var sx = 0, sy = 0;
+      function at(x, y) {
+        var X = Math.min(W - 1.001, Math.max(0, x + sx)), Y = Math.min(H - 1.001, Math.max(0, y + sy)), a = X | 0, b = Y | 0, u = X - a, v = Y - b, o = (b * W + a) * 3 + c, p = o + W * 3;
+        return (d[o] * (1 - u) + d[o + 3] * u) * (1 - v) + (d[p] * (1 - u) + d[p + 3] * u) * v;
+      }
+      for (var turn = 0; turn < 4; turn++) {
+        var xx = 0, xy = 0, yy = 0, xe = 0, ye = 0;
+        for (var y = 2; y < H - 2; y += 2) for (var x = 2; x < W - 2; x++) {
+          var o = (y * W + x) * 3 + 1, gx = (d[o + 3] - d[o - 3]) / 2, gy = (d[o + W * 3] - d[o - W * 3]) / 2;
+          if (gx * gx + gy * gy < 400) continue;
+          var e = at(x, y) - d[o]; if (Math.abs(e) > 120) continue;
+          xx += gx * gx; xy += gx * gy; yy += gy * gy; xe += gx * e; ye += gy * e;
+        }
+        var det = xx * yy - xy * xy; if (!(det > 1)) return;
+        sx -= (yy * xe - xy * ye) / det; sy -= (xx * ye - xy * xe) / det;
+        if (!(Math.abs(sx) < 1.6 && Math.abs(sy) < 1.6)) return;    // not a scanner's doing
+      }
+      if (out === d) out = d.slice();
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) out[(y * W + x) * 3 + c] = at(x, y);
+    });
+    return out;
+  }
+  // Cells that touch, as groups, leaving out bands along a side of the sheet (shadow, lid, next page).
+  function groups(on, w, h) {
+    var seen = new Uint8Array(w * h), out = [];
+    for (var i = 0; i < on.length; i++) if (on[i] && !seen[i]) {
+      var g = [i], x0 = w, x1 = 0, y0 = h, y1 = 0; seen[i] = 1;
+      for (var q = 0; q < g.length; q++) {
+        var x = g[q] % w, y = (g[q] - x) / w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (var dy = -1; dy < 2; dy++) for (var dx = -1; dx < 2; dx++) { var X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && on[j] && !seen[j]) { seen[j] = 1; g.push(j); } }
+      }
+      var left = 0, right = 0, top = 0, foot = 0, deep = 0;
+      g.forEach(function (j) { var x = j % w, y = (j - x) / w; if (x < 2) left++; if (x > w - 3) right++; if (y < 2) top++; if (y > h - 3) foot++; if (Math.min(x / w, 1 - (x + 1) / w, y / h, 1 - (y + 1) / h) > .16) deep++; });
+      var band = Math.max(left, right) > h * .5 || Math.max(top, foot) > w * .5;
+      if (!band || deep > g.length * .1) out.push(g);
+    }
+    return out;
+  }
   function classify(img, dpi) {
     var k = Math.min(1, 100 / dpi), s = resize(img, Math.max(1, Math.round(img.w * k)), Math.max(1, Math.round(img.h * k)));
-    var g = grey(s), W = g.w, H = g.h, mm = dpi * k / 25.4, paper = paperLevel(g), i, x, y;
-    if (s.n === 3) {
-      // Colour, once the tint of the paper itself is taken out
-      var tint = [0, 1, 2].map(function (c) { var h = new Uint32Array(256); for (i = c; i < s.data.length; i += 3) h[s.data[i]]++; return Math.max(80, percentile(h, W * H, .8)); });
-      var tinted = 0;
-      for (i = 0; i < s.data.length; i += 3) {
-        var r = Math.min(255, s.data[i] * 255 / tint[0]), gr = Math.min(255, s.data[i + 1] * 255 / tint[1]), b = Math.min(255, s.data[i + 2] * 255 / tint[2]);
-        if (Math.max(r, gr, b) - Math.min(r, gr, b) > 45) tinted++;
-      }
-      if (tinted / (mm * mm) > 6) return 'colour';                  // 6 mm² in all, about one short signature
+    var n = s.n, W = s.w, H = s.h, mm = dpi * k / 25.4, x, y, c, i;
+    var paper = Array.from({ length: n }, function (_, c) { var h = new Uint32Array(256); for (var i = c; i < s.data.length; i += n) h[s.data[i]]++; return Math.max(110, percentile(h, W * H, .85)); });
+    // The paper around each spot, 12 mm at a time, may be browner than the sheet as a whole, but only browner
+    var T = Math.max(8, Math.round(mm * 12)), tw = Math.ceil(W / T), th = Math.ceil(H / T), tint = new Float32Array(tw * th * n);
+    for (var ty = 0; ty < th; ty++) for (var tx = 0; tx < tw; tx++) {
+      var q = paper.map(function (p, c) {
+        var h = new Uint32Array(256), m = 0;
+        for (var y = ty * T; y < Math.min(H, ty * T + T); y++) for (var x = tx * T; x < Math.min(W, tx * T + T); x++) { h[s.data[(y * W + x) * n + c]]++; m++; }
+        return Math.min(1, percentile(h, m, .8) / p);
+      }), brown = n === 3 && q[0] >= q[1] - .02 && q[1] >= q[2] - .02 && q[2] > .55 && q[0] > .75;
+      for (c = 0; c < n; c++) tint[(ty * tw + tx) * n + c] = paper[c] * (brown ? q[c] : 1);
     }
-    var B = Math.max(4, Math.round(mm * 2)), bw = Math.floor(W / B), bh = Math.floor(H / B), grey_ = 0, kind = new Uint8Array(bw * bh);
+    var d = new Uint8ClampedArray(s.data.length);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var fy = Math.min(th - 1, Math.max(0, (y + .5) / T - .5)), fx = Math.min(tw - 1, Math.max(0, (x + .5) / T - .5)), a = fy | 0, b = fx | 0, a1 = Math.min(th - 1, a + 1), b1 = Math.min(tw - 1, b + 1);
+      for (c = 0; c < n; c++) {
+        var t = (tint[(a * tw + b) * n + c] * (1 - fx + b) + tint[(a * tw + b1) * n + c] * (fx - b)) * (1 - fy + a) + (tint[(a1 * tw + b) * n + c] * (1 - fx + b) + tint[(a1 * tw + b1) * n + c] * (fx - b)) * (fy - a);
+        i = (y * W + x) * n + c; d[i] = s.data[i] * 255 / t;
+      }
+    }
+    var B = Math.max(4, Math.round(mm * 2)), bw = Math.floor(W / B), bh = Math.floor(H / B), g = n === 3 ? grey({ w: W, h: H, n: 3, data: d }).data : d, soft = n === 3 ? blur(align(d, W, H), W, H, 3) : null;
+    function middle(x, y, ink) {                                    // is this about where the stroke is darkest?
+      for (var Y = Math.max(0, y - 2); Y <= Math.min(H - 1, y + 2); Y++) for (var X = Math.max(0, x - 2); X <= Math.min(W - 1, x + 2); X++) {
+        var o = (Y * W + X) * 3; if (255 - Math.min(soft[o], soft[o + 1], soft[o + 2]) > ink * 1.4) return false;
+      }
+      return true;
+    }
+    var tone = new Uint8Array(bw * bh), hue = new Uint16Array(bw * bh), kind = new Uint8Array(bw * bh);
     for (var by = 0; by < bh; by++) for (var bx = 0; bx < bw; bx++) {
-      var max = 0, min = 255, sum = 0, soft = 0;
+      var max = 0, lo = 255, hi = 0, sum = 0, pale = 0, tinted = 0, at = by * bw + bx;
       for (y = by * B; y < by * B + B; y++) for (x = bx * B; x < bx * B + B; x++) {
-        var v = g.data[y * W + x] * 255 / paper; if (v > max) max = v; if (v < min) min = v; sum += v; if (v < 222) soft++;
+        i = y * W + x; var v = g[i]; if (v > hi) hi = v; if (v < lo) lo = v; sum += v; if (v < 222) pale++;
+        if (n === 1) { if (v > max) max = v; continue; }
+        // The brightest channel: highlighter over white paper is bright, a photograph is not
+        i *= 3; max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+        // How coloured the ink is, however thin: blurring lightens a stroke but keeps this ratio,
+        // while the red and blue sides of a fringe cancel out in the middle of the stroke.
+        var least = Math.min(soft[i], soft[i + 1], soft[i + 2]), most = Math.max(soft[i], soft[i + 1], soft[i + 2]);
+        if (255 - least > 26 && most - least > (255 - least) * .3 && middle(x, y, 255 - least)) tinted++;
       }
-      var edge = bx * B < W * .08 || (bx + 1) * B > W * .92 || by * B < H * .04 || (by + 1) * B > H * .96;
-      if (!edge && max < 215 && sum / (B * B) > 40) grey_++;        // no paper showing in 2 × 2 mm: tone, not type
+      var rim = bx * B < W * .08 || (bx + 1) * B > W * .92 || by * B < H * .04 || (by + 1) * B > H * .96;
+      tone[at] = max < 215 && sum / (B * B) > 40 ? 1 : 0;           // no paper showing in 2 × 2 mm: not type
+      hue[at] = tinted >= B * B / 8 ? tinted : 0;
       // a shadow fades slowly; a pencil line is a step within the 2 mm
-      kind[by * bw + bx] = min < 160 ? 2 : !edge && soft >= B * B * .08 && max - min > 32 ? 1 : 0;
+      kind[at] = lo < 160 ? 2 : !rim && pale >= B * B * .08 && hi - lo > 40 ? 1 : 0;
     }
-    if (grey_ * 4 > 200) return 'tone';                             // 2 cm²
-    var faint = 0;                                                  // pencil: pale marks with no ink near them
+    if (groups(tone, bw, bh).some(function (g) { return g.length * 4 > 150; })) return 'tone';      // 1.5 cm² in one piece
+    if (groups(hue, bw, bh).some(function (g) { return g.reduce(function (s, j) { return s + hue[j]; }, 0) > 5 * mm * mm; })) return 'colour';    // 5 mm² in one piece: about 3 cm of thin pen
+    var faint = 0;                                                  // pale marks with no ink near them
     for (by = 1; by < bh - 1; by++) for (bx = 1; bx < bw - 1; bx++) if (kind[by * bw + bx] === 1) {
       for (var near = false, dy = -1; dy < 2; dy++) for (var dx = -1; dx < 2; dx++) if (kind[(by + dy) * bw + bx + dx] === 2) near = true;
       if (!near) faint++;
@@ -362,6 +438,17 @@
     return { pages: doc.getPageCount(), survey: survey, pixels: function (ref) { return pixels(ctx.lookup(ref)); }, write: write };
   }
 
+  // “1-20, 35, ๔๐–๕๒” → { pages: [1, 2, …], bad: [the parts that are not pages of this file] }
+  function parsePages(text, count) {
+    var on = {}, bad = [];
+    text.replace(/[๐-๙]/g, function (c) { return c.charCodeAt(0) - 0x0E50; }).replace(/\s*(?:-|–|—|ถึง)\s*/g, '-').split(/[\s,;]+/).filter(Boolean).forEach(function (part) {
+      var m = /^(\d+)(?:-(\d+))?$/.exec(part), a = m && +m[1], b = m && +(m[2] || m[1]);
+      if (!m || !a || !b || Math.max(a, b) > count) { bad.push(part); return; }
+      for (var i = Math.min(a, b); i <= Math.max(a, b); i++) on[i] = 1;
+    });
+    return { pages: Object.keys(on).map(Number), bad: bad };
+  }
+
   // ── ZIP, stored: the PDFs inside are compressed already ─
   function zip(files) {
     var table = zip.t || (zip.t = Array.from({ length: 256 }, function (_, n) { for (var k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }));
@@ -377,5 +464,5 @@
     return out.concat(dir, [rec([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [size, 4], [pos, 4], [0, 2]])]);
   }
 
-  root.PdfCompressor = { encodeG4: encodeG4, createResizer: createResizer, resize: resize, grey: grey, classify: classify, toRows: toRows, despeckle: despeckle, fromRows: fromRows, blackAndWhite: blackAndWhite, plainJpeg: plainJpeg, unpredict: unpredict, scan: scan, openPdf: openPdf, zip: zip };
+  root.PdfCompressor = { encodeG4: encodeG4, createResizer: createResizer, resize: resize, grey: grey, classify: classify, toRows: toRows, despeckle: despeckle, fromRows: fromRows, blackAndWhite: blackAndWhite, plainJpeg: plainJpeg, unpredict: unpredict, scan: scan, openPdf: openPdf, parsePages: parsePages, zip: zip };
 })(typeof self !== 'undefined' ? self : globalThis);
