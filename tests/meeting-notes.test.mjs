@@ -99,11 +99,17 @@ test('two tabs on one meeting do not overwrite each other', async () => {
   await page.locator('.meet').first().click(); const b = await page.context().newPage(); watch(b); await b.goto(page.url()); await b.fill('#title', 'แก้จากอีกแท็บ'); await page.waitForSelector('#alarm:not([hidden])');
   await page.fill('#title', 'ทับ'); await page.waitForTimeout(500); assert.equal((await saved()).title, 'แก้จากอีกแท็บ'); await page.click('#alarm button'); assert.equal(await page.inputValue('#title'), 'แก้จากอีกแท็บ'); await b.close();
 });
+test('typing and reloading at once loses nothing', async () => {
+  const p = await browser.newPage(); watch(p); await p.goto(url); await p.click('.go'); await p.waitForTimeout(600);
+  for (const text of ['ก', 'กขคง']) { await p.locator('.row textarea').first().fill(text); await p.reload(); assert.equal(await p.locator('.row textarea').first().inputValue(), text); }
+  await p.locator('.row textarea').first().fill('ก่อนกลับ'); await p.click('#back'); await p.locator('.meet').first().click(); assert.equal(await p.locator('.row textarea').first().inputValue(), 'ก่อนกลับ'); await p.close();
+});
 test('narrow and dark screens hold together', async () => {
   const p = await browser.newPage({ viewport: { width: 375, height: 720 }, colorScheme: 'dark' }); watch(p); const fits = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.deck,.deck *,.home *')].every((e) => e.getBoundingClientRect().right <= innerWidth + 1)));
   await p.goto(url); await fits(); await shot('m-home', p); await p.fill('#nTitle', 'ประชุมบนมือถือ'); await p.click('.go'); await p.waitForTimeout(300); await p.keyboard.type('บันทึกจากมือถือที่ยาวพอจะขึ้นบรรทัดใหม่เพื่อดูว่าจัดหน้าถูกต้องหรือไม่'); await fits(); await shot('m-live', p);
+  await p.waitForTimeout(500);
   await p.evaluate(() => { const k = 'meetingNotes_v1:' + location.hash.slice(1), s = JSON.parse(localStorage.getItem(k)); s.startedAt -= 36e5 * 2; addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(s))); }); await p.reload();
-  assert.match(await p.textContent('#clock'), /^2:00:/); assert.ok(await p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().right <= document.querySelector('#beep').getBoundingClientRect().left)); await shot('m-long', p);
+  assert.match(await p.textContent('#clock'), /^2:00:/); assert.match(await p.locator('.row textarea').first().inputValue(), /บันทึกจากมือถือ/); assert.ok(await p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().right <= document.querySelector('#beep').getBoundingClientRect().left)); await shot('m-long', p);
   await p.click('#panel'); await shot('m-memo', p); await p.click('#closeSide'); await p.click('#end'); await fits(); await shot('m-done', p); await p.close();
 });
 test('nothing failed, and nothing left the browser', () => { assert.deepEqual(errors, []); assert.deepEqual(outside, []); });
