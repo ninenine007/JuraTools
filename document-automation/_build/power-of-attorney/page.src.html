@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Power of Attorney to Sue — JuraTools</title>
-<meta name="description" content="Fill the firm's own หนังสือมอบอำนาจให้ฟ้องคดี — the current Thai form, the Thai–English form, or the 2024 form — and export Word .docx. The fixed wording is the firm's template, untouched; the grantor, attorneys, counterparty and cause are typed into the original Word runs. Signature table laid out for any number of signers; stamp duty worked out under schedule item 7.">
+<meta name="description" content="Fill the firm's own หนังสือมอบอำนาจให้ฟ้องคดี — the current Thai form, the Thai–English form, or the 2024 form — and export Word .docx. The fixed wording is the firm's template; the grantor, attorneys, counterparty and cause are typed into the original Word runs. Signature table laid out for any number of signers; stamp duty worked out under schedule item 7.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{
@@ -236,6 +236,7 @@ details.rules .rules-bd b{color:var(--heading);}
 .doc td{padding:0 5.4pt;vertical-align:top;}
 .doc table.bd td{border:.5pt solid #000;}
 .pv.show-v .doc .val{background:rgba(250,204,21,.38);border-radius:2px;}
+.pv.show-v .doc .edt{background:rgba(251,146,60,.42);border-radius:2px;}
 .measure{position:absolute;left:-10000px;top:0;visibility:hidden;}
 
 /* ── Dialog & toast ──────────────────────────── */
@@ -325,7 +326,8 @@ footer{text-align:center;font-size:.79em;color:var(--muted);line-height:1.7;padd
         ช่องที่ยังไม่กรอกพิมพ์เป็น “(*)” ไฮไลต์เหลือง ให้เห็นว่าต้องเติมก่อนลงนาม</p>
         <p><b>ตารางลงนาม</b> ใช้แถวของไฟล์ต้นแบบเอง: ผู้ลงนามคนเดียวเต็มแถวกึ่งกลาง ที่เหลือแถวละสองคน คนเดียวที่เหลือเต็มแถว
         ชื่อในวงเล็บจัดกึ่งกลางใต้เส้นลงชื่อ (ระยะวัดจาก Word — ไฟล์ต้นแบบตั้งด้วยมือทีละแถว)</p>
-        <p><b>คงตามต้นฉบับ</b> ข้อความคงที่ไม่ถูกแก้แม้จะดูเหมือนพิมพ์ผิด — แบบไทย ข้อ ๒ “…ร้องข้อ”; แบบไทย/อังกฤษ ข้อ ๒ “พนักงานเจ้าหนาที่ … ร้องข้อ”</p>
+        <p class="f-new"><b>คำที่แก้จากไฟล์ต้นแบบ</b> ข้อ ๒ ของแบบปัจจุบันพิมพ์ “ร้องขอ” และ “พนักงานเจ้าหน้าที่” ให้ถูก (ไฟล์ต้นแบบพิมพ์ “ร้องข้อ” / “เจ้าหนาที่”)</p>
+        <p class="f-legacy"><b>คงตามต้นฉบับ</b> แบบเดิม (2567) ไม่ถูกแก้แม้จะดูเหมือนพิมพ์ผิด</p>
       </div></details>
     </section>
 
@@ -465,6 +467,7 @@ footer{text-align:center;font-size:.79em;color:var(--muted);line-height:1.7;padd
       <div class="card-hd"><div class="ico">📜</div><h3>Powers</h3><span class="th">ข้ออำนาจ — <span id="clauseCount">๖</span> ข้อคงที่ เพิ่มข้อได้ตรงไหนก็ได้</span></div>
       <div class="card-bd">
         <div class="cls" id="clauseList"></div>
+        <div class="warn amber" id="editBox"></div>
         <div class="chips" id="clauseSnips" style="margin-top:10px"></div>
       </div>
     </section>
@@ -504,7 +507,15 @@ footer{text-align:center;font-size:.79em;color:var(--muted);line-height:1.7;padd
               <div class="row-lbl"><label for="principals">นับผู้มอบอำนาจแยกกันกี่ราย</label><span class="auto-tag" data-reset="principals">auto</span></div>
               <input type="number" min="1" step="1" id="principals" data-ov="principals">
               <div class="note">หมายเหตุท้ายลักษณะ ๗: ผู้มอบหลายคนที่มิได้เป็นผู้มีอำนาจร่วมกัน มอบในตราสารฉบับเดียว คิดตามรายผู้มอบ (ม.108) — ค่าตั้งต้นนับบุคคลธรรมดาทุกคนแยกกัน (ตัวเลขที่ปลอดภัยกว่า)
-              ถ้าเป็นผู้มีสิทธิร่วมกันจริง ทนายปรับเป็น 1 ได้ · บริษัทหนึ่งแห่งนับหนึ่งราย แม้กรรมการลงนามหลายคน</div>
+              ถ้าเป็นผู้มีสิทธิร่วมกันจริง ทนายปรับเป็น 1 ได้ · บริษัทหนึ่งแห่งนับหนึ่งราย แม้กรรมการลงนามหลายคน · ลงนามในฐานะส่วนตัวและแทนผู้อื่นด้วย นับผู้ที่ถูกแทนเพิ่ม</div>
+            </div>
+            <div class="field">
+              <div class="row-lbl"><label for="dutyBasis">วิธีคิด</label></div>
+              <select id="dutyBasis" data-p="stamp.basis">
+                <option value="each">๗(ค) ต่างคนต่างกระทำการได้ — คนละ 30 บาท (ตามแบบ)</option>
+                <option value="joint">๗(ข) ต้องกระทำการร่วมกันเท่านั้น — 30 บาท</option>
+                <option value="once">๗(ก) กระทำการครั้งเดียว — 10 บาท</option>
+              </select>
             </div>
             <div class="field">
               <div class="row-lbl"><label for="stampAmt">ข้อความ “ติดอากรแสตมป์ … บาท”</label><span class="auto-tag" data-reset="stampAmt">auto</span></div>
@@ -807,15 +818,23 @@ function paintStatus() {
   // term chips
   $('termChips').innerHTML = ['การผิดสัญญา', 'การทำละเมิด', 'การผิดนัดชำระหนี้', 'การประเมินภาษี', 'ข้อพิพาท'].map(function (t) {
     return '<button class="chip" data-term="' + esc(t) + '">' + esc(t) + '</button>'; }).join('');
+  // changes to the form's own wording (from the MCP / a JSON file)
+  $('editBox').innerHTML = !S.edits.length ? '' : '<b>ถ้อยคำของแบบที่ถูกแก้</b> — มาจากไฟล์งาน / JSON ที่เปิด' +
+    r.parts.filter(function (p) { return p.edited; }).map(function (p) {
+      return '<div>' + esc(p.label) + ': ' + (p.removed ? 'ตัดออก' : '“' + esc(p.text) + '”') + '</div>'; }).join('') +
+    rep.editErrors.map(function (x) { return '<div>⚠ ' + esc(x) + '</div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-unedit="1" style="margin-top:8px">คืนถ้อยคำตามแบบทั้งหมด</button>';
   // signature map
   paintSigMap(V);
   // duty
   var d = V.stamp;
   $('dutyTotal').textContent = d.amount + ' บาท';
   $('dutyTable').innerHTML =
-    '<dt>ลักษณะแห่งตราสาร</dt><dd>' + d.item + (d.attorneys > 1 ? ' — มอบให้หลายคนต่างคนต่างกระทำการ (ร่วมกัน และ/หรือ แยกกัน)' : ' — มอบให้คนเดียวกระทำการมากกว่าครั้งเดียว') + '</dd>' +
-    '<dt>อัตรา</dt><dd>' + (d.attorneys > 1 ? '30 บาท × ผู้รับมอบอำนาจ ' + d.attorneys + ' คน' : '30 บาท') + '</dd>' +
-    '<dt>ผู้มอบอำนาจ</dt><dd>' + d.principals + ' ราย' + (d.principals > 1 ? ' — คิดแยกรายละ ' + (30 * d.attorneys) + ' บาท' : '') + '</dd>' +
+    '<dt>ลักษณะแห่งตราสาร</dt><dd>' + d.item + (d.basis === 'once' ? ' — มอบให้กระทำการครั้งเดียว' : d.attorneys < 2 ? ' — มอบให้คนเดียวกระทำการมากกว่าครั้งเดียว'
+      : d.basis === 'joint' ? ' — มอบให้หลายคนร่วมกันกระทำการ' : ' — มอบให้หลายคนต่างคนต่างกระทำการ (ร่วมกัน และ/หรือ แยกกัน)') + '</dd>' +
+    '<dt>อัตรา</dt><dd>' + (d.basis === 'each' && d.attorneys > 1 ? '30 บาท × ผู้รับมอบอำนาจ ' + d.attorneys + ' คน' : d.perPrincipal + ' บาท') + '</dd>' +
+    '<dt>ผู้มอบอำนาจ</dt><dd>' + d.principals + ' ราย' + (d.principals > 1 ? ' — รายละ ' + d.perPrincipal + ' บาท' +
+      d.lines.map(function (l) { return '<br>' + esc(l.principal) + ': ' + l.baht + ' บาท'; }).join('') : '') + '</dd>' +
     '<dt>คำนวณได้</dt><dd>' + d.auto + ' บาท' + (d.overridden ? ' · พิมพ์ในเอกสาร: ' + esc(d.amount) : '') + '</dd>';
   $('dutyNote').innerHTML = 'ผู้เสียอากร: ผู้มอบอำนาจ · ผู้ขีดฆ่า: ผู้รับมอบอำนาจ · “ร่วมกัน และ/หรือ แยกกัน” เสียในอัตราสูงสุดตาม ๗(ค) คือคนละ ๓๐ บาท ' +
     '(ฎ.7275/2543, ฎ.4932/2549) — ปิดไม่ครบ ใช้เป็นพยานหลักฐานไม่ได้ (ม.118) และผู้รับมอบอำนาจไม่มีอำนาจฟ้องแทน (ฎ.10222/2558) ' +
@@ -827,7 +846,7 @@ function paintStatus() {
   var msgs = [];
   if (rep.blank.length) msgs.push('ยังว่าง: ' + rep.blank.map(esc).join(' · '));
   if (rep.invalidIds.length) msgs.push('เลขบัตรไม่ผ่านหลักตรวจ: ' + rep.invalidIds.map(esc).join(', '));
-  rep.warnings.forEach(function (w) { msgs.push(esc(w)); });
+  rep.editErrors.concat(rep.warnings).forEach(function (w) { msgs.push(esc(w)); });
   $('reportBox').innerHTML = msgs.map(function (m) { return '<div>' + m + '</div>'; }).join('');
   $('okBox').innerHTML = msgs.length ? '' : 'ครบทุกช่อง — ร่างนี้ยังต้องให้ทนายตรวจก่อนลงนาม';
   // sidebar dots
@@ -845,9 +864,9 @@ function paintStatus() {
 function dutyRows(d) {
   var rows = [];
   for (var i = 0; i < d.principals; i++) {
-    rows.push(d.attorneys > 1
+    rows.push(d.attorneys > 1 && d.basis === 'each'
       ? { variantId: 'poa-separate-persons', count: String(d.attorneys), customName: 'หนังสือมอบอำนาจให้ฟ้องคดี' + (d.principals > 1 ? ' (ผู้มอบรายที่ ' + (i + 1) + ')' : ''), note: 'ผู้รับมอบอำนาจ ' + d.attorneys + ' คน ร่วมกัน และ/หรือ แยกกัน' }
-      : { variantId: 'poa-more-than-once', count: '1', customName: 'หนังสือมอบอำนาจให้ฟ้องคดี' + (d.principals > 1 ? ' (ผู้มอบรายที่ ' + (i + 1) + ')' : ''), note: 'ผู้รับมอบอำนาจ 1 คน' });
+      : { variantId: d.basis === 'once' ? 'poa-one-act' : 'poa-more-than-once', count: '1', customName: 'หนังสือมอบอำนาจให้ฟ้องคดี' + (d.principals > 1 ? ' (ผู้มอบรายที่ ' + (i + 1) + ')' : ''), note: 'ผู้รับมอบอำนาจ ' + d.attorneys + ' คน' });
   }
   return rows;
 }
@@ -896,6 +915,7 @@ function drawRun(r, into, state) {
     var sz = kid(rp, 'sz'); if (sz && +wa(sz, 'val') !== 28) style += 'font-size:' + (+wa(sz, 'val') / 2) + 'pt;';
   }
   if (r.getAttribute('data-v')) cls.push('val');
+  if (r.getAttribute('data-e')) cls.push('edt');
   for (var c = r.firstChild; c; c = c.nextSibling) {
     var n = c.localName;
     if (n === 't') { var s = document.createElement('span'); s.textContent = c.textContent; s.className = cls.join(' '); s.style.cssText = style; into.appendChild(s); }
@@ -1065,6 +1085,7 @@ function download(blob, name) {
 function exportDocx() {
   if (typeof JSZip === 'undefined') { toast('โหลด JSZip ไม่ได้ — ต้องต่ออินเทอร์เน็ตเพื่อส่งออก .docx'); return; }
   var r = E.build(D, S);
+  if (r.report.editErrors.length) { toast('แก้ถ้อยคำของแบบไม่ได้ — ดูที่ส่วนข้ออำนาจ'); return; }
   if (r.leftover.length) { toast('มีเครื่องหมายค้างในเอกสาร: ' + r.leftover.join(' ')); return; }
   var go = function () {
     S.attorneys.forEach(function (a) { remember(a.name, a.idNo, a.nameEn); }); save();
@@ -1319,6 +1340,7 @@ document.addEventListener('click', function (e) {
     var r = d.cmv.split(':'), c = S.extraClauses[+r[0]];
     c.after = Math.max(0, Math.min(E.FORMS[formOf()].clauses.length, c.after + (+r[1]))); save(); refreshAll(); return;
   }
+  if (d.unedit) { S.edits = []; save(); refreshAll(); toast('คืนถ้อยคำตามแบบแล้ว'); return; }
   if (d.term != null) { S.facts.term = d.term; save(); refresh(); return; }
   if (d.ex != null) {
     var ex = examples()[+d.ex];

@@ -15,6 +15,7 @@ The firm's own office address — what the current forms print after "ทำท�
 not personal data and may stay.
 """
 import base64, io, json, os, re, sys, zipfile
+import corrections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # the firm's office, as the current forms print it after "ทำที่" / "Written at" (pwa-engine.js W2.place / placeEn)
@@ -35,6 +36,7 @@ def main(work, dest, leak_file):
         data['forms'][form] = {'frags': f2['frags'], 'alt': f2['alt'], 'geom': json.load(open(os.path.join(d, 'geom.json'))),
                                'tpl': base64.b64encode(t2).decode()}
         tpls.append(t2)
+    corrections.apply(data['forms'])
     page = open(os.path.join(HERE, 'page.src.html'), encoding='utf8').read()
     engine = open(os.path.join(HERE, 'pwa-engine.js'), encoding='utf8').read()
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')

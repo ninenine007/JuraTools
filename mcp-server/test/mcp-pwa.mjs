@@ -34,7 +34,9 @@ const res = await client.callTool({ name: 'create_power_of_attorney', arguments:
 assert.ok(!res.isError, JSON.stringify(res.content));
 const sc = res.structuredContent;
 assert.equal(sc.fileName, 'ทดสอบ MCP - หนังสือมอบอำนาจฟ้องคดี 20261001.docx');
-assert.deepEqual(sc.stampDuty, { scheduleItem: '7(ค)', attorneys: 2, principals: 1, computedBaht: 60, printed: '60', overridden: false });
+assert.deepEqual(sc.stampDuty, { scheduleItem: '7(ค)', attorneys: 2, principals: 1, computedBaht: 60, printed: '60', overridden: false,
+  calculation: '30 บาท × ผู้รับมอบอำนาจ 2 คน × ผู้มอบอำนาจ 1 ราย = 60 บาท', perPrincipal: [{ principal: 'บริษัท ตัวอย่างทดสอบ จำกัด', baht: 60 }] });
+assert.deepEqual(sc.editedParts, []);
 assert.deepEqual(sc.invalidIdNumbers, ['นางสาวนภา ทดลอง']);
 assert.deepEqual(sc.blankFields, []);
 assert.equal(sc.isDraft, true);
@@ -64,6 +66,22 @@ assert.ok(res2.content[0].text.includes('form "th"'));
 const xml2 = await (await JSZip.loadAsync(await readFile(res2.structuredContent.location))).file('word/document.xml').async('string');
 assert.equal(xml2.split('>ลงชื่อ<').length - 1, 2 + 2 + 2);
 assert.ok(xml2.includes('(“'), 'the current form');
+
+/* read the wording, change a part, print */
+const pre = await client.callTool({ name: 'preview_power_of_attorney', arguments: { form: 'th' } });
+assert.ok(!pre.isError, JSON.stringify(pre.content));
+const intro = pre.structuredContent.parts.find(p => p.part === 'intro').text;
+assert.ok(intro.includes('ต่อศาลยุติธรรมที่มีเขตอำนาจ') && pre.structuredContent.parts.some(p => p.part === 'clause6'));
+const facts = { grantor: { type: 'company', company: { name: 'บริษัท ตัวอย่างทดสอบ จำกัด' } }, attorneys: [{ name: 'นายกิตติ ทดสอบระบบ' }], matterFacts: { counterparty: 'นาย ข.', cause: 'เหตุสมมุติ' } };
+const res3 = await client.callTool({ name: 'create_power_of_attorney', arguments: { ...facts,
+  wordingEdits: [{ part: 'intro', find: 'ต่อศาลยุติธรรมที่มีเขตอำนาจ', replace: 'ต่อศาลแรงงานกลาง' }] } });
+assert.ok(!res3.isError, JSON.stringify(res3.content));
+assert.equal(res3.structuredContent.editedParts[0].part, 'intro');
+assert.ok(res3.content[0].text.includes('ต่อศาลแรงงานกลาง'), 'the message shows the changed paragraph');
+const files = (await readdir(out)).length;
+const bad = await client.callTool({ name: 'create_power_of_attorney', arguments: { ...facts, wordingEdits: [{ part: 'intro', find: 'ไม่มีคำนี้', replace: '' }] } });
+assert.ok(bad.isError && /now reads/.test(bad.content[0].text), 'an edit that does not fit is an error');
+assert.equal((await readdir(out)).length, files, 'and no file is made');
 
 await client.close();
 console.log('mcp create_power_of_attorney: ok');

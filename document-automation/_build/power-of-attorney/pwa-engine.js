@@ -16,7 +16,10 @@
    run that held the old value: the run keeps its <w:rPr>, and only <w:cs/> is
    set per stretch of text the way Word sets it when you type — on Thai, off on
    Latin letters and digits, spaces and punctuation staying with their
-   neighbours. Paragraphs and table rows are the precedents' own, copied whole. */
+   neighbours. Paragraphs and table rows are the precedents' own, copied whole.
+
+   The firm's own wording can be changed part by part when a lawyer asks for it
+   (S.edits, the MCP's wordingEdits): see "Changing the form's own wording". */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PWAEngine = factory();
@@ -227,6 +230,221 @@
     return xml;
   }
 
+  /* ── Changing the form's own wording ────────────────────────── */
+  /* Every paragraph the form prints is a part with a name: title, grantor,
+     intro, scope, clause1…, closing (and titleEn … closingEn in the
+     Thai–English form), plus tableHead, nextPage and signatures, which are
+     several paragraphs. S.edits is a list, applied in order to the paragraph as
+     it is about to be printed — the case's own values already typed in:
+       { part, find, replace, all }  only the words that differ are retyped, in
+                                     the run that held them;
+       { part, text }                the whole paragraph, typed into its own
+                                     run, defined terms (“…”) in the form's bold;
+       { part, remove }              the paragraph left out (powers renumber).
+     An edit that cannot be carried out is never skipped in silence: it is
+     reported (report.editErrors) and the MCP refuses to make the document. */
+  const PART_TH = { title: 'หัวเรื่อง', tableHead: 'หัวตารางผู้รับมอบอำนาจ', grantor: 'ย่อหน้าผู้มอบอำนาจ', intro: 'ย่อหน้าบรรยายการมอบอำนาจ',
+    scope: 'ข้อความนำก่อนข้ออำนาจ', closing: 'ข้อความปิดท้าย', nextPage: 'ข้อความ “ลงนามในหน้าถัดไป”', signatures: 'ตารางลงนาม' };
+  const partLabel = k => {
+    const en = /En$/.test(k), b = k.replace(/En$/, ''), c = b.match(/^(clause|added)(\d+)$/);
+    return (c ? (c[1] === 'clause' ? 'ข้ออำนาจของแบบ ข้อ ' : 'ข้อที่เพิ่ม ') + c[2] : PART_TH[b] || b) + (en ? ' (EN)' : '');
+  };
+  const SEVERAL = /^(tableHead|nextPage|signatures)$/;          // several paragraphs: find/replace only, every occurrence
+  const REMOVABLE = /^(clause\d+|added\d+|scope|closing)(En)?$/;
+  /* Printed from the input itself: changed there, not here. */
+  const BY_INPUT = { place: 'place', placeEn: 'placeEn', date: 'date', dateEn: 'date', attorneys: 'attorneys', stamp: 'stampDuty.amountOverride' };
+  /* "Clause 2", "ข้อ 2", "2", "clause2 (EN)" … → "clause2" / "clause2En"; "all" → "*". */
+  function partKey(p) {
+    let k = String(p == null ? '' : p).trim();
+    if (k === '*' || /^(all|everywhere|ทั้งฉบับ)$/i.test(k)) return '*';
+    k = toArab(k);
+    const en = /(?:En|[\s(_.-]en(?:glish)?\)?)$/.test(k) || /\(EN\)$|\den$/i.test(k);
+    k = k.replace(/(?:En|[\s(_.-]*\(?(?:en|EN|english|English)\)?)$/, '').trim();
+    const c = k.match(/^(?:clause|power|ข้อ|ข้ออำนาจ)?[\s_.-]*(\d+)$/i), a = k.match(/^(?:added|extra)[\s_.-]*(\d+)$/i);
+    if (c) k = 'clause' + c[1];
+    else if (a) k = 'added' + a[1];
+    else k = Object.keys(PART_TH).concat(Object.keys(BY_INPUT)).filter(x => x.toLowerCase() === k.toLowerCase())[0] || k;
+    return k + (en ? 'En' : '');
+  }
+
+  function paraRuns(p) {
+    const out = [], re = /<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g;
+    let m, pos = 0;
+    while ((m = re.exec(p))) {
+      const x = m[0], open = x.slice(0, x.indexOf('>') + 1);
+      const rpr = (x.slice(open.length).match(/^<w:rPr>[\s\S]*?<\/w:rPr>/) || [''])[0];
+      let text = '', opaque = false;
+      x.slice(open.length + rpr.length, -6).replace(/<w:t(?:\s[^>]*)?\/>|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br\/>|<[^>]+>/g, (tag, t) => {
+        if (/^<w:t[\s>/]/.test(tag)) text += (t || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+        else if (tag === '<w:tab/>') text += '\t';
+        else if (tag === '<w:br/>') text += '\n';
+        else if (!/^<\//.test(tag)) opaque = true;                // a page break: stays where it is
+        return '';
+      });
+      if (opaque) text = '';
+      out.push({ s: m.index, e: m.index + x.length, xml: x, open, rpr, text, opaque, a: pos, b: pos + text.length });
+      pos += text.length;
+    }
+    return out;
+  }
+  const paraText = p => paraRuns(p).map(r => r.text).join('');
+  const PARA = /<w:p[ >][\s\S]*?<\/w:p>/g;
+  const isBold = rpr => /<w:b\/>/.test(rpr);
+  const setBold = (rpr, on) => {
+    const x = rpr.replace(/<w:bCs?\/>/g, '');
+    if (!on) return x;
+    return /<w:rFonts\b[^>]*\/>/.test(x) ? x.replace(/<w:rFonts\b[^>]*\/>/, m => m + '<w:b/><w:bCs/>') : x.replace('<w:rPr>', '<w:rPr><w:b/><w:bCs/>');
+  };
+  /* New words in the firm's typography: a term being defined — (“…”) or
+     (the “…”) — is bold, its quotation marks plain. */
+  function typeEdited(open, rpr, text, key) {
+    const o = MARK ? '<w:r data-e="' + key + '">' : open;
+    if (isBold(rpr)) return typeRuns(o, rpr, text);
+    return text.split(/(\((?:the )?[“"][^”"]+[”"])/).map(s => {
+      const m = s.match(/^(\((?:the )?[“"])([^”"]+)([”"])$/);
+      return !s ? '' : !m ? typeRuns(o, rpr, s) : typeRuns(o, rpr, m[1]) + typeRuns(o, setBold(rpr, true), m[2]) + typeRuns(o, rpr, m[3]);
+    }).join('');
+  }
+  /* hunks: [{ s, e, text }] in the paragraph's own offsets, in order, apart. */
+  function retype(p, hunks, key) {
+    const rs = paraRuns(p), typed = rs.filter(r => r.text);
+    const over = (r, h) => Math.min(r.b, h.e) - Math.max(r.a, h.s);
+    hunks.forEach(h => {                  // the run that held most of the old words; for an insertion, the one before it
+      h.run = h.s < h.e ? typed.reduce((m, r) => over(r, h) > over(m, h) ? r : m, typed[0])
+        : typed.filter(r => h.s > r.a && h.s <= r.b)[0] || typed[0];
+    });
+    let out = '', last = 0;
+    rs.forEach(r => {
+      out += p.slice(last, r.s); last = r.e;
+      const mine = hunks.filter(h => h.run === r || over(r, h) > 0);
+      if (!r.text || !mine.length) { out += r.xml; return; }
+      let c = r.a, x = '';
+      const keep = to => { if (to > c) x += r.open + r.rpr + content(r.text.slice(c - r.a, to - r.a)) + '</w:r>'; };
+      mine.forEach(h => {
+        keep(Math.max(c, Math.min(h.s, r.b)));
+        if (h.run === r && h.text) x += typeEdited(r.open, r.rpr, h.text, key);
+        c = Math.max(c, Math.min(h.e, r.b));
+      });
+      keep(r.b);
+      out += x;
+    });
+    return out + p.slice(last);
+  }
+  /* What a lawyer or a model types is not always letter for letter what Word
+     holds: a line break the drafter put in, doubled spaces, straight quotes,
+     a decomposed สระอำ. Those match; anything else must be exact. */
+  function finder(find) {
+    const f = String(find == null ? '' : find).replace(/\u0E4D\u0E32/g, '\u0E33').replace(/^\s+|\s+$/g, m => m ? ' ' : '');
+    if (!f.trim()) return null;
+    const one = ch => /[“”"]/.test(ch) ? '[“”"]' : /[‘’']/.test(ch) ? "[‘’']" : ch.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+    return new RegExp(f.split(/(\s+)/).filter(Boolean).map(t => /^\s/.test(t) ? '\\s+' : Array.from(t).map(one).join('\\n?')).join(''), 'g');
+  }
+  const PREFIX = /^\t*(?:\d+\.)?\t*/;                            // the tab, the number: the form's, never edited
+  const shown = t => t.replace(PREFIX, '').replace(/\n/g, ' ').replace(/ {2,}/g, ' ').trim();
+
+  /* One edit on one part's xml → { xml, n } (n = places changed) or { error }. */
+  function editOnce(key, xml, x) {
+    if (x.text != null) {
+      const rs = paraRuns(xml), from = rs.map(r => r.text).join(''), lead = from.match(PREFIX)[0].length;
+      const to = normText(x.text).replace(/^\s+/, '').replace(/^(clause|added)/.test(key) ? /^\(?\d+[.)]\s+/ : /^$/, '').replace(/\s+$/, '');
+      const body = rs.filter(r => r.text && r.b > lead);
+      if (!body.length) return { error: 'this part has no text of its own' };
+      /* the look most of the paragraph has */
+      const look = {};
+      body.forEach(r => { const k = r.rpr.replace(/<w:cs\/>| w:hint="[^"]*"/g, ''); (look[k] = look[k] || { n: 0, r }).n += r.text.length; });
+      const base = Object.keys(look).map(k => look[k]).sort((a, b) => b.n - a.n)[0].r;
+      const first = body[0];
+      let out = '', last = 0;
+      rs.forEach(r => {
+        out += xml.slice(last, r.s); last = r.e;
+        if (r === first && r.a < lead) out += r.open + r.rpr + content(r.text.slice(0, lead - r.a)) + '</w:r>';
+        if (r === first) out += typeEdited(base.open, base.rpr, to, key);
+        else if (body.indexOf(r) < 0) out += r.xml;
+      });
+      return { xml: out + xml.slice(last), n: 1 };
+    }
+    const re = finder(x.find);
+    if (!re) return { error: '"find" is empty' };
+    const to = String(x.replace == null ? '' : x.replace).replace(/\r\n?/g, '\n').replace(/\u0E4D\u0E32/g, '\u0E33');
+    let n = 0;
+    const paras = xml.match(PARA) || [], hits = paras.map(p => {
+      const t = paraText(p), hs = [];
+      re.lastIndex = 0;
+      for (let m; (m = re.exec(t));) {
+        /* keep what old and new share at either end: only the words that differ are retyped */
+        const old = m[0]; let k = 0, z = 0;
+        while (k < old.length && k < to.length && old[k] === to[k]) k++;
+        while (z < old.length - k && z < to.length - k && old[old.length - 1 - z] === to[to.length - 1 - z]) z++;
+        n++;
+        if (k < old.length - z || k < to.length - z) hs.push({ s: m.index + k, e: m.index + old.length - z, text: to.slice(k, to.length - z) });
+      }
+      return hs;
+    });
+    if (!n) return { n: 0 };
+    if (n > 1 && !x.all && !SEVERAL.test(key)) return { error: '"find" is there ' + n + ' times — quote more of the sentence, or send "all": true to change every one' };
+    let i = -1;
+    return { xml: xml.replace(PARA, p => { i++; return hits[i].length ? retype(p, hits[i], key) : p; }), n };
+  }
+
+  /* Collects the parts of one document as it is built, and edits them. */
+  function wording(S) {
+    const list = (S.edits || []).map(x => Object.assign({}, x, { key: partKey(x.part) })), parts = [], errors = [];
+    const hits = list.map(() => 0), known = {};
+    const gone = key => list.some((x, i) => x.remove && x.key === key.replace(/En$/, '') && REMOVABLE.test(key) && (hits[i]++, true));
+    return {
+      /* xml of one part → its xml to print; '' when it is left out */
+      part(key, xml) {
+        known[key] = 1;
+        const before = SEVERAL.test(key) ? severalText(xml) : shown(paraText(xml));
+        if (gone(key)) { parts.push({ part: key, label: partLabel(key), text: '', before, edited: true, removed: true }); return ''; }
+        let failed = false;
+        list.forEach((x, i) => {
+          if (x.remove || x.key !== key && x.key !== '*') return;
+          if (x.key === '*' && x.text != null) return;
+          if (x.text != null && SEVERAL.test(key)) { hits[i]++; failed = true; errors.push(where(i, x) + 'this part is several paragraphs — send find and replace, not text'); return; }
+          const r = editOnce(key, xml, x.key === '*' ? Object.assign({}, x, { all: true }) : x);
+          if (r.error) { hits[i]++; errors.push(where(i, x) + r.error + '. The part now reads: "' + shown(paraText(xml)) + '"'); return; }
+          if (r.n) { hits[i] += r.n; xml = r.xml; }
+        });
+        const text = SEVERAL.test(key) ? severalText(xml) : shown(paraText(xml));
+        parts.push(Object.assign({ part: key, label: partLabel(key), text }, text !== before ? { before, edited: true } : { edited: false }));
+        return xml;
+      },
+      done() {
+        list.forEach((x, i) => {
+          if (hits[i]) return;
+          const at = parts.filter(p => p.part === x.key)[0];
+          if (x.key === '*') errors.push(where(i, x) + (x.text != null || x.remove ? 'the whole document takes find and replace only' : '"find" is not in the document'));
+          else if (BY_INPUT[x.key]) errors.push(where(i, x) + 'change it with the input key ' + BY_INPUT[x.key]);
+          else if (!known[x.key]) errors.push(where(i, x) + 'the form "' + S.form + '" prints no such part. Its parts: ' + Object.keys(known).join(', '));
+          else if (x.remove) errors.push(where(i, x) + (/En$/.test(x.key) ? 'remove the Thai part — its English goes with it' : 'this part cannot be left out'));
+          else errors.push(where(i, x) + '"find" is not there. The part now reads: "' + (at ? at.text : '') + '"');
+        });
+        return { parts, errors, edited: parts.filter(p => p.edited) };
+      }
+    };
+    function where(i, x) { return 'wordingEdits[' + i + '] (' + (x.part == null ? 'no part' : x.part) + (x.find ? ', find "' + x.find + '"' : '') + '): '; }
+  }
+  const severalText = xml => (xml.match(PARA) || []).map(p => paraText(p).replace(/[\t\n]+/g, ' ').trim()).filter(Boolean).join(' | ');
+
+  /* What a change of wording can upset, for the lawyer. */
+  function wordingWarnings(S, w) {
+    const out = [], by = {};
+    w.parts.forEach(p => { by[p.part] = p; });
+    if (!w.edited.length) return out;
+    if (S.form === 'thEn') w.parts.forEach(p => {
+      const q = by[p.part + 'En'];
+      if (q && !p.removed && !!p.edited !== !!q.edited) out.push('Only the ' + (p.edited ? 'Thai' : 'English') + ' of "' + p.part + '" was changed — check that the two languages still say the same.');
+    });
+    const all = w.parts.map(p => p.text).join('\n'), was = w.parts.map(p => p.before != null ? p.before : p.text).join('\n');
+    (was.match(/[“][^”]+[”]/g) || []).forEach(t => {
+      const term = t.slice(1, -1);
+      if (all.indexOf(t) < 0 && all.indexOf(term) >= 0) out.push('The definition ' + t + ' is gone but the document still uses the term — define it or change the other places.');
+    });
+    return out;
+  }
+  const mayActAlone = w => { const p = w.parts.filter(x => x.part === 'intro')[0]; return !p || !p.edited || /แยกกัน|คนใดคนหนึ่ง|ต่างคนต่าง/.test(p.text); };
+
   /* ── State ──────────────────────────────────────────────────── */
   /* English fields (…En) are used by the Thai–English form only; a null "auto"
      field (place, sigNewPage, entity …) takes the form's own default. */
@@ -253,7 +471,8 @@
       extraClauses: [],
       witnesses: ['', ''], witnessesEn: [],
       sigNewPage: null,
-      stamp: { principals: null, amount: null }
+      stamp: { principals: null, amount: null, basis: 'each' },
+      edits: []                    // changes to the form's own wording, see above
     };
   }
   function adoptState(st) {
@@ -279,7 +498,9 @@
     out.witnesses = Array.isArray(st.witnesses) ? st.witnesses.map(w => w || '') : ['', ''];
     out.witnessesEn = Array.isArray(st.witnessesEn) ? st.witnessesEn.map(w => w || '') : [];
     out.stamp = Object.assign(blankState().stamp, st.stamp || {});
+    if (!DUTY_BASIS[out.stamp.basis]) out.stamp.basis = 'each';
     out.sigNewPage = st.sigNewPage == null ? null : st.sigNewPage !== false;
+    out.edits = (Array.isArray(st.edits) ? st.edits : []).filter(x => x && typeof x === 'object');
     return out;
   }
   const clampAfter = (n, form) => Math.max(0, Math.min(FORMS[form || 'legacy'].clauses.length, parseInt(n, 10) || 0));
@@ -356,7 +577,9 @@
     if (a.stampDuty) {
       if (a.stampDuty.principals != null) S.stamp.principals = a.stampDuty.principals;
       if (a.stampDuty.amountOverride != null) S.stamp.amount = a.stampDuty.amountOverride;
+      if (a.stampDuty.basis != null) S.stamp.basis = a.stampDuty.basis;
     }
+    S.edits = (a.wordingEdits || []).map(x => ({ part: x.part, find: x.find, replace: x.replace, text: x.text, all: !!x.all, remove: !!x.remove || x.text === '' }));
     return adoptState(S);
   }
 
@@ -385,18 +608,57 @@
   }
   const courtAuto = f => f.forums.map(norm).filter(Boolean).join(' ').replace(/^ศาล\s*/, '');
 
+  /* Schedule item 7, for each principal by itself:
+       (ก) to act once                                    10 baht
+       (ข) one attorney, or several who must act together 30 baht
+       (ค) several who may each act alone                 30 baht per attorney
+     Several principals in one instrument who do not hold the right together are
+     charged one by one (the note to item 7, s.108). A company is one principal
+     however many directors sign; individuals are counted one by one; a person who
+     signs for himself and also for someone else (a child, an estate) makes that
+     other a principal too. The lawyer can set the number (S.stamp.principals). */
+  const DUTY_BASIS = { each: '7(ค)', joint: '7(ข)', once: '7(ก)' };
+  function principalsOf(S) {
+    const g = S.grantor;
+    if (g.type !== 'individual') return { names: [norm(g.company.name) || 'ผู้มอบอำนาจ'], represented: 0 };
+    const names = g.persons.map(p => norm(p.name)).filter(Boolean);
+    if (!names.length) names.push('ผู้มอบอำนาจ');
+    const cap = norm(g.capacity);
+    let represented = 0;
+    if (/ส่วนตัว/.test(cap) && /ผู้แทนโดยชอบธรรม|ผู้ใช้อำนาจปกครอง|ผู้ปกครอง|ผู้อนุบาล|ผู้พิทักษ์|ผู้จัดการมรดก|ผู้จัดการทรัพย์สิน|แทน/.test(cap)) {
+      represented = Math.max(1, (cap.match(/เด็กชาย|เด็กหญิง/g) || []).length);
+      for (let i = 0; i < represented; i++) names.push('ผู้ที่ถูกกระทำการแทน' + (represented > 1 ? ' ' + (i + 1) : '') + ' (ตามฐานะที่ระบุ)');
+    }
+    return { names, represented };
+  }
   function stampDuty(S) {
-    const n = Math.max(1, S.attorneys.length);
-    const autoP = S.grantor.type === 'individual' ? Math.max(1, S.grantor.persons.filter(p => norm(p.name)).length || 1) : 1;
-    const principals = S.stamp.principals != null && S.stamp.principals !== '' ? Math.max(1, parseInt(S.stamp.principals, 10) || 1) : autoP;
-    const auto = 30 * n * principals;
+    const n = Math.max(1, S.attorneys.length), who = principalsOf(S);
+    const autoP = who.names.length;
+    const own = S.stamp.principals != null && S.stamp.principals !== '';
+    const principals = own ? Math.max(1, parseInt(S.stamp.principals, 10) || 1) : autoP;
+    const basis = DUTY_BASIS[S.stamp.basis] ? S.stamp.basis : 'each';
+    const each = basis === 'once' ? 10 : basis === 'joint' ? 30 : 30 * n;
+    const auto = each * principals;
     const amt = S.stamp.amount != null && String(S.stamp.amount).trim() !== '' ? String(S.stamp.amount).trim() : null;
     return {
-      item: n > 1 ? '7(ค)' : '7(ข)',
-      attorneys: n, principals, principalsAuto: S.stamp.principals == null || S.stamp.principals === '',
-      perPerson: 30, auto,
+      item: basis === 'each' && n === 1 ? '7(ข)' : DUTY_BASIS[basis], basis,
+      attorneys: n, principals, principalsAuto: !own, represented: own ? 0 : who.represented,
+      perPerson: basis === 'once' ? 10 : 30, perPrincipal: each, auto,
+      /* per principal, when the count is the tool's own */
+      lines: own ? [] : who.names.map(x => ({ principal: x, baht: each })),
+      formula: (basis === 'once' ? 'กระทำการครั้งเดียว 10 บาท' : basis === 'joint' && n > 1 ? 'ผู้รับมอบอำนาจ ' + n + ' คนต้องกระทำการร่วมกัน 30 บาท' : '30 บาท × ผู้รับมอบอำนาจ ' + n + ' คน') +
+        ' × ผู้มอบอำนาจ ' + principals + ' ราย = ' + auto + ' บาท',
       amount: amt != null ? amt : String(auto), overridden: amt != null
     };
+  }
+  function dutyWarnings(S, d, w) {
+    const out = [], many = d.attorneys > 1;
+    if (d.represented) out.push('Stamp duty counts ' + d.principals + ' principals: the grantor signs personally and also for someone else, who is a principal too. If the lawyer finds they hold one joint right, send stampDuty.principals.');
+    if (many && d.basis === 'each' && !mayActAlone(w)) out.push('The grant no longer lets the attorneys act separately, but the duty is still counted per attorney (item 7(ค)). If they must act together, send stampDuty.basis "joint" (30 baht per principal).');
+    if (many && d.basis === 'joint' && mayActAlone(w)) out.push('Stamp duty was set to "joint" (item 7(ข)) but the document still lets the attorneys act separately — that is item 7(ค), ' + (30 * d.attorneys * d.principals) + ' baht. An under-stamped power cannot be used in evidence (s.118).');
+    if (d.basis === 'once') out.push('Stamp duty was set to "once" (item 7(ก), 10 baht): right only if the power is for a single act. Conducting a case is more than one act.');
+    if (d.overridden && /^\d+$/.test(toArab(d.amount)) && +toArab(d.amount) < d.auto) out.push('The printed duty (' + d.amount + ' baht) is less than the computed ' + d.auto + ' baht — an under-stamped power cannot be used in evidence (s.118).');
+    return out;
   }
 
   function derive(S) {
@@ -584,37 +846,51 @@
     if (!P) throw new Error('this build has no "' + S.form + '" form');
     const F = P.frags, G = P.geom || {}, bi = S.form === 'thEn';
     const V = deriveNew(S);
-    const parts = [], en = p => { if (bi) parts.push(p); };
-    parts.push(F.title); en(F.titleEn);
+    const parts = [], w = wording(S);
+    const add = (key, p) => parts.push(w.part(key, p));
+    const both = (key, p, q) => { add(key, p); if (bi) add(key + 'En', q()); };
+    both('title', F.title, () => F.titleEn);
     parts.push(V.placeDefault ? F.placeDefault : fill(F.place, 'place', V.place));
-    en(V.placeEnDefault ? F.placeEnDefault : fill(F.placeEn, 'placeEn', V.placeEn));
-    parts.push(fill(F.date, 'date', V.date)); en(F.dateEn && fill(F.dateEn, 'dateEn', V.dateEn));
-    parts.push(fill(F.grantor, 'grantor', V.grantor)); en(F.grantorEn && fill(F.grantorEn, 'grantorEn', V.grantorEn));
-    parts.push(put(F.attTable, '⟦ROWS⟧', V.attorneys.map((a, i) => {
+    if (bi) parts.push(V.placeEnDefault ? F.placeEnDefault : fill(F.placeEn, 'placeEn', V.placeEn));
+    parts.push(fill(F.date, 'date', V.date)); if (bi) parts.push(fill(F.dateEn, 'dateEn', V.dateEn));
+    both('grantor', fill(F.grantor, 'grantor', V.grantor), () => fill(F.grantorEn, 'grantorEn', V.grantorEn));
+    parts.push(put(w.part('tableHead', F.attTable), '⟦ROWS⟧', V.attorneys.map((a, i) => {
       let r = put(F.attRow, '⟦no⟧', (i + 1) + '.');
       r = fill(r, 'name', need(a.name));
       if (bi) r = fill(r, 'nameEn', need(a.nameEn));
       return fill(r, 'id', need(a.id));
     }).join('')));
-    parts.push(fill(fill(F.intro, 'counterparty', V.counterparty), 'cause', V.cause));
-    en(F.introEn && fill(fill(F.introEn, 'counterpartyEn', V.counterpartyEn), 'causeEn', V.causeEn));
-    parts.push(F.scope); en(F.scopeEn);
-    let n = 0;
-    const no = p => put(p, '⟦no⟧', (++n) + '.');
-    const extra = k => S.extraClauses.filter(c => c.after === k && norm(c.text)).forEach(c => {
-      parts.push(fill(no(F.extraClause), 'TEXT', normText(c.text)));
-      en(F.extraClauseEn && fill(F.extraClauseEn, 'TEXT', need(normText(c.textEn))));
-    });
+    both('intro', fill(fill(F.intro, 'counterparty', V.counterparty), 'cause', V.cause),
+      () => fill(fill(F.introEn, 'counterpartyEn', V.counterpartyEn), 'causeEn', V.causeEn));
+    both('scope', F.scope, () => F.scopeEn);
+    /* a power left out takes no number */
+    let n = 0, x = 0;
+    const power = (key, p, q) => {
+      const t = w.part(key, put(p, '⟦no⟧', (n + 1) + '.'));
+      if (t) { n++; parts.push(t); }
+      if (bi) add(key + 'En', q());
+    };
+    const extra = k => S.extraClauses.filter(c => c.after === k && norm(c.text)).forEach(c => power('added' + (++x),
+      fill(F.extraClause, 'TEXT', normText(c.text)), () => fill(F.extraClauseEn, 'TEXT', need(normText(c.textEn)))));
     extra(0);
-    F.clauses.forEach((p, k) => { parts.push(no(p)); if (bi) parts.push(F.clausesEn[k]); extra(k + 1); });
-    parts.push(F.closing); en(F.closingEn);
-    parts.push(sigNewPage(S) ? F['sigLead.nextPage'] : F['sigLead.samePage']);
-    parts.push(put(F.sigTable, '⟦ROWS⟧', sigRowsNew(F, S, V, bi)));
+    F.clauses.forEach((p, k) => { power('clause' + (k + 1), p, () => F.clausesEn[k]); extra(k + 1); });
+    both('closing', F.closing, () => F.closingEn);
+    if (sigNewPage(S)) add('nextPage', F['sigLead.nextPage']); else parts.push(F['sigLead.samePage']);
+    add('signatures', put(F.sigTable, '⟦ROWS⟧', sigRowsNew(F, S, V, bi)));
     parts.push(fill(F.stamp, 'stamp', V.stamp.amount));
-    let xml = F.head + parts.join('') + F.tail;
+    return finish(S, V, F.head + parts.join('') + F.tail, G, w);
+  }
+  function finish(S, V, xml, G, w) {
     xml = xml.replace(/⟦IND:(\w+)⟧/g, (m, k) => String(G[k] != null ? G[k] : 0));
-    const left = xml.match(/⟦[^⟧]*⟧/g);
-    return { xml, state: S, derived: V, report: report(S, V), leftover: left || [] };
+    const done = w.done(), rep = report(S, V);
+    rep.warnings = rep.warnings.concat(wordingWarnings(S, done), dutyWarnings(S, V.stamp, done));
+    rep.editErrors = done.errors;
+    /* a rewritten paragraph no longer prints the counterparty and the cause: they are not missing */
+    ['intro', 'introEn'].forEach(k => {
+      if (!S.edits.some(x => partKey(x.part) === k && x.text)) return;
+      rep.blank = rep.blank.filter(b => !(/^(คู่กรณี|เหตุ|ชื่อเรียกเหตุ)/.test(b) && /\(EN\)$/.test(b) === (k === 'introEn')));
+    });
+    return { xml, state: S, derived: V, report: rep, parts: done.parts, leftover: xml.match(/⟦[^⟧]*⟧/g) || [] };
   }
 
   /* ── The document ───────────────────────────────────────────── */
@@ -626,32 +902,31 @@
     const S = adoptState(input);
     const F = D.frags, A = D.alt || {}, G = D.geom || {};
     const V = derive(S);
-    const parts = [];
-    parts.push(F.title);
+    const parts = [], w = wording(S);
+    const add = (key, p) => parts.push(w.part(key, p));
+    add('title', F.title);
     parts.push(fill(F.place, 'place', V.place));
     parts.push(fill(F.date, 'date', V.date));
-    if (S.grantor.type === 'company') parts.push(fill(F['grantor.company'], 'grantor', V.grantorSegs, A['grantor.company']));
-    else parts.push(fill(fill(F['grantor.individual'], 'tail', V.tail), 'grantor', V.grantorSegs, A['grantor.individual']));
-    parts.push(put(F.attTable, '⟦ROWS⟧', V.attorneys.map((a, i) =>
+    add('grantor', S.grantor.type === 'company' ? fill(F['grantor.company'], 'grantor', V.grantorSegs, A['grantor.company'])
+      : fill(fill(F['grantor.individual'], 'tail', V.tail), 'grantor', V.grantorSegs, A['grantor.individual']));
+    parts.push(put(w.part('tableHead', F.attTable), '⟦ROWS⟧', V.attorneys.map((a, i) =>
       fill(fill(put(F.attRow, '⟦no⟧', (i + 1) + '.'), 'name', a.name), 'id', a.id)).join('')));
-    parts.push(fill(fill(fill(F.intro, 'counterparty', V.counterparty),
+    add('intro', fill(fill(fill(F.intro, 'counterparty', V.counterparty),
       'claim', sp(V.claim)), 'termDef', '“' + V.term + '”'));
-    parts.push(F.scope);
-    const extra = k => S.extraClauses.filter(c => c.after === k && norm(c.text)).map(c => fill(F.extraClause, 'text', normText(c.text)));
-    parts.push(...extra(0));
+    add('scope', F.scope);
+    let x = 0;
+    const extra = k => S.extraClauses.filter(c => c.after === k && norm(c.text)).forEach(c => add('added' + (++x), fill(F.extraClause, 'text', normText(c.text))));
+    extra(0);
     F.clauses.forEach((p, k) => {
       if (k === 0) p = fill(fill(p, 'court', V.court ? V.court + ' ' : ''), 'term', V.term);
       else p = fill(p, 'term', V.term);
-      parts.push(p, ...extra(k + 1));
+      add('clause' + (k + 1), p); extra(k + 1);
     });
-    parts.push(F.closing);
-    parts.push(sigNewPage(S) ? F['sigLead.nextPage'] : F['sigLead.samePage']);
-    parts.push(put(F.sigTable, '⟦ROWS⟧', sigRows(F, S, V)));
+    add('closing', F.closing);
+    if (sigNewPage(S)) add('nextPage', F['sigLead.nextPage']); else parts.push(F['sigLead.samePage']);
+    add('signatures', put(F.sigTable, '⟦ROWS⟧', sigRows(F, S, V)));
     parts.push(fill(F.stamp, 'stamp', V.stamp.amount));
-    let xml = F.head + parts.join('') + F.tail;
-    xml = xml.replace(/⟦IND:(\w+)⟧/g, (m, k) => String(G[k] != null ? G[k] : 0));
-    const left = xml.match(/⟦[^⟧]*⟧/g);
-    return { xml, state: S, derived: V, report: report(S, V), leftover: left || [] };
+    return finish(S, V, F.head + parts.join('') + F.tail, G, w);
   }
 
   /* ── What the lawyer should be told ─────────────────────────── */
@@ -741,7 +1016,9 @@
     S = adoptState(S);
     const m = norm(S.matter);
     const d = /^\d{4}-\d{2}-\d{2}$/.test(S.dateIso || '') ? S.dateIso.replace(/-/g, '') : '';
-    return (m ? m + ' - ' : '') + (S.form === 'thEn' ? 'POA' : 'หนังสือมอบอำนาจฟ้องคดี') + (d ? ' ' + d : '') + '.docx';
+    /* a document whose title was changed is named by it */
+    const t = S.edits.filter(x => partKey(x.part) === 'title' && x.text).map(x => norm(x.text)).pop();
+    return (m ? m + ' - ' : '') + (t || (S.form === 'thEn' ? 'POA' : 'หนังสือมอบอำนาจฟ้องคดี')) + (d ? ' ' + d : '') + '.docx';
   }
   const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -750,6 +1027,7 @@
     blankState, adoptState, fromInput, derive, stampDuty, report,
     fileName: S => safeName(fileName(S)),
     fmtId, idValid, thaiDate, englishDate, companyDetail, personDetail, claimAuto, courtAuto,
+    partKey, partLabel, DUTY_BASIS,
     companyDetailNew, companyDetailNewEn, personDetailEn, entityAuto, entityEnAuto, sigNewPage, formKey,
     CLAUSES, CLAUSES_NEW, FORMS, WORDS: W_, WORDS_NEW: W2, BLANK_NAME, PLACEHOLDER
   };
