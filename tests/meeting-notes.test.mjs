@@ -51,13 +51,13 @@ test('lifts the opening of an .m4a out as playable AAC', { skip: !fs.existsSync(
 });
 
 test('a meeting: notes are stamped when typing starts, and survive a reload', async () => {
-  await shot('home'); await page.fill('#nTitle', 'ประชุมทดสอบ'); await page.fill('#nPeople', 'คุณเอ, คุณบี'); await page.click('.go');
+  await shot('home'); await page.fill('#nTitle', 'ประชุมทดสอบ'); await page.fill('#nPeople', 'คุณเอ, คุณบี'); assert.ok(await page.isChecked('[value=quiet]')); await page.check('[value=beep]'); await page.click('.go');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('meetingNotes_v1:' + location.hash.slice(1))).marks.length === 1);
   await page.waitForTimeout(1200); await page.keyboard.type('ก'); await page.waitForTimeout(1300); await page.keyboard.type('ขค'); await page.keyboard.press('Enter');
   await page.waitForTimeout(400); let s = await saved();
   assert.equal(s.notes[0].text, 'กขค'); assert.ok(s.notes[0].t >= 1000 && s.notes[0].t < 2600, 'stamped ' + s.notes[0].t); assert.equal(s.notes[1].t, null);
   await page.keyboard.type('อนุมัติงบ'); await page.keyboard.press('Alt+Digit2'); await page.selectOption('#who', 'คุณบี'); await page.keyboard.press('Control+KeyK');
-  await page.fill('#aside', 'ซื้อกาแฟ'); await page.fill('#vocab', 'บริคณห์สนธิ = บริคนสนธิ\nดอกเบี้ยผิดนัด'); await page.fill('#terms', 'โครงการลับ');
+  await page.fill('#aside', 'ซื้อกาแฟ'); await page.click('summary'); await page.fill('#vocab', 'บริคณห์สนธิ = บริคนสนธิ\nดอกเบี้ยผิดนัด'); await page.fill('#terms', 'โครงการลับ');
   await page.waitForTimeout(500); await shot('live'); await page.reload();
   assert.equal(await page.inputValue('#aside'), 'ซื้อกาแฟ'); assert.match(await page.inputValue('#vocab'), /ดอกเบี้ย/);
   s = await saved(); assert.equal(s.endedAt, null); const n = s.notes.find((x) => x.tag); assert.deepEqual([n.tag, n.who, n.text], ['decision', 'คุณบี', 'อนุมัติงบ']); assert.ok(s.notes.some((x) => x.pin));
@@ -80,7 +80,7 @@ test('a recording with the beep lines itself up; a click plays from just before 
 });
 test('the prompt uses times in the recording, the word list, and leaves side notes out unless asked', async () => {
   await page.click('#tabAi'); await page.waitForTimeout(500); const s = await saved(), p = await page.inputValue('#prompt'), want = await page.evaluate((ms) => MeetingNotes.fmt(ms), s.notes[0].t - s.audio[0].off);
-  assert.ok(p.includes(`[${want}] กขค`), p); assert.match(p, /\(มติ\) คุณบี: อนุมัติงบ/); assert.match(p, /บริคณห์สนธิ \(มักถอดผิดเป็น: บริคนสนธิ\)/); assert.match(p, /โครงการลับ/); assert.doesNotMatch(p, /ซื้อกาแฟ|ยังไม่ได้ซิงก์/);
+  assert.ok(p.includes(`[${want}] กขค`), p); assert.match(p, /\(มติ\) คุณบี: อนุมัติงบ/); assert.match(p, /บริคณห์สนธิ \(มักถอดผิดเป็น: บริคนสนธิ\)/); assert.match(p, /โครงการลับ/); assert.doesNotMatch(p, /ซื้อกาแฟ|เทียบจากการกดเริ่ม/);
   await shot('ai'); await page.click('#tabMemo'); await page.check('#asideAi'); await shot('memo'); await page.click('#tabAi'); assert.match(await page.inputValue('#prompt'), /ซื้อกาแฟ/);
 });
 test('a recording without the beep is marked as unsynced, and can be set by hand', async () => {
@@ -90,7 +90,7 @@ test('a recording without the beep is marked as unsynced, and can be set by hand
 test('the recording is still there after a reload', async () => { await page.reload(); await page.waitForFunction(() => !document.querySelector('#play').disabled); await page.waitForSelector('.sync.ok'); });
 test('words for one meeting stay out of the next; shared words carry over; backup opens as a copy', async () => {
   await page.click('#tabAudio'); const [d] = await Promise.all([page.waitForEvent('download'), page.click('#backup')]); const f = path.join(tmp, 'b.json'); await d.saveAs(f);
-  await page.click('#back'); await page.click('#example'); await page.click('#tabAi'); const p = await page.inputValue('#prompt'); assert.match(p, /ดอกเบี้ยผิดนัด/); assert.doesNotMatch(p, /โครงการลับ/); await shot('example');
+  await page.click('#back'); await page.click('#example'); await page.click('#tabAi'); const p = await page.inputValue('#prompt'); assert.match(p, /ดอกเบี้ยผิดนัด/); assert.doesNotMatch(p, /โครงการลับ/); assert.match(p, /นับจากตอนเริ่มจด/); await shot('example');
   await page.click('#back'); await page.setInputFiles('#import', f); await page.waitForSelector('#doc:not([hidden])'); assert.match(await page.inputValue('#title'), /ไฟล์สำรอง/);
   await page.click('#back'); assert.equal(await page.locator('.meet').count(), 3);
   await page.setInputFiles('#import', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await page.waitForSelector('#toast:not([hidden])'); assert.equal(await page.locator('.meet').count(), 3);
@@ -104,12 +104,53 @@ test('typing and reloading at once loses nothing', async () => {
   for (const text of ['ก', 'กขคง']) { await p.locator('.row textarea').first().fill(text); await p.reload(); assert.equal(await p.locator('.row textarea').first().inputValue(), text); }
   await p.locator('.row textarea').first().fill('ก่อนกลับ'); await p.click('#back'); await p.locator('.meet').first().click(); assert.equal(await p.locator('.row textarea').first().inputValue(), 'ก่อนกลับ'); await p.close();
 });
+const clean = async (o = {}) => { const p = await (await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, ...o })).newPage(); watch(p); await p.goto(url); return p; };
+const store = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('meetingNotes_v1:' + location.hash.slice(1))));
+test('suggests words from what is nearly typed, and keeps quiet otherwise', async () => {
+  const list = [['หนังสือบริคณห์สนธิ', 'บริคนสนธิ'], ['บริคณห์สนธิ', ''], ['ดอกเบี้ยผิดนัด', ''], ['ค่าสินไหมทดแทน', ''], ['Limitation of Liability', ''], ['การรักษาความลับ', '']];
+  const s = (t) => page.evaluate(([t, l]) => MeetingNotes.suggest(t, l).map((x) => t.slice(0, x.from) + x.word), [t, list]);
+  assert.equal((await s('แก้ไขดอกเบี้'))[0], 'แก้ไขดอกเบี้ยผิดนัด'); // starts mid-line, no space
+  assert.ok((await s('ตามบริคนสนธิ')).includes('ตามบริคณห์สนธิ')); // sounds the same
+  assert.equal((await s('เรียกค่าสินใหม'))[0], 'เรียกค่าสินไหมทดแทน'); // a wrong vowel
+  assert.equal((await s('the limitat'))[0], 'the Limitation of Liability');
+  for (const t of ['', 'ประชุมวันนี้', 'ดอกเบี้ยผิดนัด', 'ดอกเบี้ย ', 'delimitat', 'ส่งร่างสัญญาพรุ่งนี้', 'คุณบีขอเพิ่ม']) assert.deepEqual(await s(t), [], t);
+});
+test('Tab takes a suggestion, Escape drops it, a button inserts a word, undo works', async () => {
+  const p = await clean(); await p.click('.go'); const a = p.locator('.row textarea').first(); await p.click('summary'); await p.locator('#packs button').first().click(); await p.locator('#packs button').nth(1).click();
+  assert.ok(await p.locator('#words button').count() > 20); await a.click(); await p.keyboard.type('อนุมัติตามหนังสือบริค'); await p.waitForSelector('.sug'); await shot('suggest', p); await p.keyboard.press('Tab');
+  assert.equal(await a.inputValue(), 'อนุมัติตามหนังสือบริคณห์สนธิ'); assert.equal(await p.locator('.sug').count(), 0); await p.keyboard.press('Control+KeyZ'); assert.equal(await a.inputValue(), 'อนุมัติตามหนังสือบริค');
+  await a.fill(''); await p.keyboard.type('เหตุสุด'); await p.keyboard.press('Escape'); assert.equal(await p.locator('.sug').count(), 0); await p.keyboard.press('Enter'); assert.equal(await p.locator('.row').count(), 2);
+  await p.locator('#words button', { hasText: 'มอบฉันทะ' }).click(); assert.equal(await p.locator('.row textarea').nth(1).inputValue(), 'มอบฉันทะ'); await p.waitForTimeout(400); assert.ok((await store(p)).notes[1].t != null);
+  await p.check('#wordHere'); await p.fill('#newWord', 'บริษัทลับ'); await p.keyboard.press('Enter'); assert.equal(await p.inputValue('#terms'), 'บริษัทลับ'); assert.doesNotMatch(await p.inputValue('#vocab'), /ลับ$/); await p.context().close();
+});
+test('a second recording and a return days later keep their place on the clock', async () => {
+  const p = await clean(); await p.click('.go'); await p.keyboard.type('หนึ่ง'); await p.waitForTimeout(1500); await p.click('#part'); await p.click('#end'); let s = await store(p); const [, second] = s.parts, len = s.len; assert.ok(second > 1000 && len >= second);
+  await p.evaluate(() => { const k = 'meetingNotes_v1:' + location.hash.slice(1), s = JSON.parse(localStorage.getItem(k)); for (const x of ['startedAt', 'clock0', 'endedAt']) s[x] -= 3 * 864e5; localStorage.setItem(k, JSON.stringify(s)); }); await p.reload();
+  await p.click('#resume'); await p.click('#dlg [value=ok]'); assert.match(await p.textContent('#clock'), /^00:0/); await p.keyboard.type('สอง'); await p.click('#end'); s = await store(p); assert.equal(s.parts[2], len); assert.ok(s.notes.at(-1).t >= len && s.notes.at(-1).t < len + 5000);
+  const files = [1, 2, 3].map((n) => ({ name: n + '.wav', mimeType: 'audio/wav', buffer: wav(new Array(16000).fill(0), 16000) })); await p.setInputFiles('#files', files); await p.waitForFunction(() => document.querySelectorAll('.aud').length === 3); await p.waitForTimeout(400);
+  assert.deepEqual((await store(p)).audio.map((f) => [f.name, f.off]), [['1.wav', 0], ['2.wav', second], ['3.wav', len]].map(([a, b]) => [a, Math.round(b)])); assert.equal(await p.locator('.sync.warn').count(), 0); await p.context().close();
+});
+test('meetings stay apart, can be searched, and all go into one backup', async () => {
+  const p = await clean(); for (const n of ['หนึ่ง', 'สอง', 'สาม', 'สี่']) { await p.fill('#nTitle', 'งาน ' + n); await p.click('.go'); await p.waitForTimeout(100); await p.keyboard.type('โน้ตของ ' + n); await p.click('#end'); await p.click('#back'); }
+  assert.equal(await p.locator('.meet').count(), 4); await p.fill('#find', 'โน้ตของ สาม'); assert.deepEqual(await p.locator('.meet b').allTextContents(), ['งาน สาม']); await p.fill('#find', '');
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#backupAll')]), f = path.join(tmp, 'all.json'); await d.saveAs(f); await p.setInputFiles('#import', f); await p.waitForSelector('#toast:not([hidden])'); assert.equal(await p.locator('.meet').count(), 4);
+  const q = await clean(); await q.setInputFiles('#import', f); await q.waitForFunction(() => document.querySelectorAll('.meet').length === 4); await q.locator('.meet', { hasText: 'สอง' }).click(); assert.equal(await q.locator('.row textarea').first().inputValue(), 'โน้ตของ สอง'); await p.context().close(); await q.context().close();
+});
+test('English covers every screen, the prompt too, and is remembered', async () => {
+  const p = await clean(), thai = () => p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = []; while (w.nextNode()) { const n = w.currentNode; if (/[ก-๛]/.test(n.data) && !n.parentNode.closest('script,style,[data-lang]')) out.push(n.data.trim()); } document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((e) => ['placeholder', 'aria-label', 'title'].forEach((a) => { if (/[ก-๛]/.test(e.getAttribute(a)) && !e.matches('[data-lang]')) out.push(a + ': ' + e.getAttribute(a)); })); return out; });
+  await p.click('#home [data-lang]'); assert.deepEqual(await thai(), []); await shot('en-home', p); await p.click('#example'); await p.click('#tabAi'); assert.deepEqual(await thai(), []); assert.doesNotMatch(await p.inputValue('#prompt'), /[ก-๛]/); await shot('en-ai', p);
+  await p.click('#tabMemo'); await p.click('#tabAudio'); await p.setInputFiles('#files', { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(new Array(16000).fill(0), 16000) }); await p.waitForSelector('.aud'); assert.deepEqual(await thai(), []); await p.reload(); assert.deepEqual(await thai(), []);
+  await p.click('.deck [data-lang]'); assert.equal(await p.textContent('#end'), 'จบ'); assert.equal(await p.textContent('#tabAi'), 'ส่งให้ AI'); await p.context().close();
+});
 test('narrow and dark screens hold together', async () => {
   const p = await browser.newPage({ viewport: { width: 375, height: 720 }, colorScheme: 'dark' }); watch(p); const fits = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.deck,.deck *,.home *')].every((e) => e.getBoundingClientRect().right <= innerWidth + 1)));
+  const apart = async () => assert.deepEqual(await p.evaluate(() => { const l = [...document.querySelectorAll('.back,.clock,.state,.acts>*,.tl')].filter((e) => e.offsetWidth && e.textContent !== '' || e.id === 'tl').map((e) => [e.id || e.className, e.getBoundingClientRect()]); return l.flatMap(([a, x], i) => l.slice(i + 1).filter(([, y]) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([b]) => a + ' over ' + b)); }), []);
   await p.goto(url); await fits(); await shot('m-home', p); await p.fill('#nTitle', 'ประชุมบนมือถือ'); await p.click('.go'); await p.waitForTimeout(300); await p.keyboard.type('บันทึกจากมือถือที่ยาวพอจะขึ้นบรรทัดใหม่เพื่อดูว่าจัดหน้าถูกต้องหรือไม่'); await fits(); await shot('m-live', p);
   await p.waitForTimeout(500);
-  await p.evaluate(() => { const k = 'meetingNotes_v1:' + location.hash.slice(1), s = JSON.parse(localStorage.getItem(k)); s.startedAt -= 36e5 * 2; addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(s))); }); await p.reload();
-  assert.match(await p.textContent('#clock'), /^2:00:/); assert.match(await p.locator('.row textarea').first().inputValue(), /บันทึกจากมือถือ/); assert.ok(await p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().right <= document.querySelector('#beep').getBoundingClientRect().left)); await shot('m-long', p);
-  await p.click('#panel'); await shot('m-memo', p); await p.click('#closeSide'); await p.click('#end'); await fits(); await shot('m-done', p); await p.close();
+  await p.evaluate(() => { const k = 'meetingNotes_v1:' + location.hash.slice(1), s = JSON.parse(localStorage.getItem(k)); s.startedAt -= 72e5; s.clock0 -= 72e5; addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(s))); }); await p.reload();
+  assert.match(await p.textContent('#clock'), /^2:00:/); assert.match(await p.locator('.row textarea').first().inputValue(), /บันทึกจากมือถือ/); await apart();
+  await p.click('.deck [data-lang]'); await fits(); await apart(); await shot('m-en', p); await p.click('.deck [data-lang]'); await shot('m-long', p);
+  await p.click('#panel'); await shot('m-memo', p); await p.click('#closeSide'); await p.click('#end'); await fits();
+  await p.click('#panel'); await p.click('#tabAudio'); await p.setInputFiles('#files', { name: 'a.wav', mimeType: 'audio/wav', buffer: wav(new Array(16000).fill(0), 16000) }); await p.waitForSelector('.aud'); await p.click('#closeSide'); await fits(); await apart(); await shot('m-done', p); await p.close();
 });
 test('nothing failed, and nothing left the browser', () => { assert.deepEqual(errors, []); assert.deepEqual(outside, []); });
