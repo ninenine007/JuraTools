@@ -31,6 +31,9 @@ python3 assemble.py $W ../../power-of-attorney.html $W/leak.local.json
 cd ../../../mcp-server && npm run sync-templates && npm test
 ```
 
+After a change to `page.src.html`, `pwa-engine.js` or `corrections.py` only, the
+precedents are not needed: `python3 refresh.py`, then `npm run sync-templates && npm test`.
+
 `--learn` prints fresh hashes when the source files change (then pin them;
 `build_new.py --learn` rewrites `new-hashes.json`, where a cut that held a
 person's or a client's data is pinned by its length only);
@@ -102,9 +105,19 @@ drafter gave that one name, and the signature page by the centred names.
   the Thai form has none and signs straight on (its precedent splits a row across
   pages; the page offers the next-page option, using the Thai–English form's
   Thai line).
-- **Not changed:** no footer (the current precedents have none), fixed wording
-  as typed — the Thai form's clause 2 "ร้องข้อ", the Thai–English form's clause 2
-  "พนักงานเจ้าหนาที่ … ร้องข้อ".
+- **Not changed:** no footer (the current precedents have none), fixed wording as
+  typed — except two slips in clause 2 put right on the user's instruction
+  ("ร้องข้อ" → "ร้องขอ", "เจ้าหนาที่" → "เจ้าหน้าที่"): `corrections.py`, which
+  `assemble.py` and `refresh.py` both apply. The 2024 form keeps its own.
+
+## Changing the form's own wording
+
+`S.edits` (MCP: `wordingEdits`) changes a part — a paragraph with a name — after the
+case's values are typed in: find/replace retypes only the words that differ, in the
+run that held them; `text` retypes the paragraph in the look most of it has, defined
+terms in bold; `remove` leaves it out and the powers renumber. With no edits the
+document is byte for byte what it was. An edit that cannot be carried out goes to
+`report.editErrors`; the MCP job then makes nothing.
 
 Regression (2026-10-01): refilling both current precedents with their own values
 gives the same lines and pages in Word; what differs is the names under the

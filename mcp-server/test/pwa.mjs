@@ -198,6 +198,90 @@ assert.ok(r.report.warnings.some(w => /legacy/.test(w)) && !plain(r.xml).include
 const old = E.adoptState({ place: '', grantor: { type: 'company' } });
 assert.equal(old.form, 'th'); assert.equal(old.place, null);
 
+/* ── 7 · the two corrected spellings (30 Dec 2026); the 2024 form keeps its own ── */
+for (const form of ['th', 'thEn']) {
+  t = plain((await buildPowerOfAttorney({ ...current, form })).xml);
+  assert.ok(t.includes('อื่นใดร้องขอ') && !t.includes('ร้องข้อ') && !t.includes('เจ้าหนาที่'), form + ' is spelled right');
+}
+
+/* ── 8 · the form's own wording, changed part by part ───────────────── */
+const noEdit = (await buildPowerOfAttorney(current)).xml;
+const edit = (wordingEdits, more) => buildPowerOfAttorney({ ...current, ...more, wordingEdits });
+/* a few words: only that paragraph changes, and only those words are retyped */
+r = await edit([{ part: 'intro', find: 'ต่อศาลยุติธรรมที่มีเขตอำนาจ', replace: 'ต่อศาลแรงงานกลาง' }]);
+wellFormed(r.xml);
+assert.ok(plain(r.xml).includes('(“คู่กรณี”) ต่อศาลแรงงานกลาง อันเนื่องมาจากการผิดนัด'));
+{
+  const P = /<w:p[ >][\s\S]*?<\/w:p>/g, a = noEdit.match(P), b = r.xml.match(P);
+  assert.equal(a.length, b.length);
+  assert.equal(a.filter((p, i) => p !== b[i]).length, 1, 'one paragraph differs');
+}
+assert.deepEqual(r.parts.filter(p => p.edited).map(p => p.part), ['intro']);
+for (const m of r.xml.matchAll(/<w:rPr>(?:(?!<\/w:rPr>).)*<\/w:rPr>/g)) assert.ok(templateRprs.has(bare(m[0])), 'an edit brings no formatting of its own');
+/* across a drafter's line break; a defined term renamed everywhere keeps its bold */
+r = await edit([{ part: 'ข้อ 3', find: 'ภายใต้ขอบอำนาจ', replace: 'ภายในขอบอำนาจ' }, { part: '*', find: 'คู่กรณี', replace: 'ผู้ถูกฟ้อง' }]);
+wellFormed(r.xml); t = plain(r.xml);
+assert.ok(t.includes('ภายใน') && !t.includes('คู่กรณี') && t.includes('(“ผู้ถูกฟ้อง”)'));
+assert.ok(/<w:b\/>(?:(?!<\/w:r>).)*>ผู้ถูกฟ้อง<\/w:t>/.test(r.xml), 'the renamed term is still bold');
+assert.deepEqual(r.report.warnings, []);
+/* a power left out: the rest renumber, added ones included */
+r = await edit([{ part: 'clause6', remove: true }, { part: 'clause2', remove: true }]);
+t = plain(r.xml); wellFormed(r.xml);
+assert.ok(t.includes('\t2.\tให้มีอำนาจในการเข้าร่วมการเจรจา') && t.includes('\t3.\tให้มีอำนาจทดสอบข้อที่เพิ่ม') && t.includes('\t5.\tให้มีอำนาจกระทำการในเรื่องใดๆ') && !t.includes('\t6.\t'));
+/* the Thai–English form: the English goes with the Thai; one language alone is pointed out */
+r = await edit([{ part: 'clause6', remove: true }], { form: 'thEn' });
+assert.ok(!plain(r.xml).includes('sub-attorney') && r.parts.filter(p => p.removed).length === 2);
+r = await edit([{ part: 'scope', text: 'ทั้งนี้ ให้มีอำนาจดังนี้' }], { form: 'thEn' });
+assert.ok(r.report.warnings.some(w => /Only the Thai of "scope"/.test(w)));
+/* a whole new document on the form's frame: title, grant, powers, labels; one act, 10 baht */
+r = await edit([
+  { part: 'title', text: 'หนังสือมอบอำนาจร้องทุกข์' },
+  { part: 'intro', text: 'ซึ่งต่อไปในหนังสือฉบับนี้จะเรียกว่า (“ผู้รับมอบอำนาจ”) มีอำนาจแจ้งความร้องทุกข์ต่อ (“พนักงานสอบสวน”) แทนผู้มอบอำนาจ' },
+  { part: 'clause1', text: '1. ให้มีอำนาจแจ้งความร้องทุกข์' }, { part: 'clause3', remove: true },
+  { part: 'signatures', find: 'ผู้มอบอำนาจ', replace: 'ผู้เสียหาย' }
+], { matterFacts: { counterparty: '', cause: '' }, stampDuty: { basis: 'once' } });
+wellFormed(r.xml); t = plain(r.xml);
+assert.ok(t.trim().startsWith('หนังสือมอบอำนาจร้องทุกข์') && t.includes('\t1.\tให้มีอำนาจแจ้งความร้องทุกข์\t2.') && t.includes('ผู้เสียหาย'));
+assert.ok(/<w:b\/>(?:(?!<\/w:r>).)*>พนักงานสอบสวน<\/w:t>/.test(r.xml), 'a newly defined term is bold');
+assert.ok(!/<w:b\/>(?:(?!<\/w:r>).)*>มีอำนาจแจ้ง/.test(r.xml), 'the sentence around it is not');
+assert.equal(r.fileName, 'ทดสอบ - หนังสือมอบอำนาจร้องทุกข์ 20261001.docx');
+assert.ok(!r.report.blank.some(b => /คู่กรณี|เหตุ/.test(b)), 'what the new paragraph does not print is not missing');
+assert.equal(r.derived.stamp.auto, 10); assert.equal(r.derived.stamp.item, '7(ก)');
+/* never skipped in silence */
+for (const [e, re] of [
+  [{ part: 'intro', find: 'ไม่มีคำนี้', replace: 'x' }, /not there.*ซึ่งต่อไปในหนังสือฉบับนี้/s],
+  [{ part: 'clause9', remove: true }, /no such part.*clause6/s],
+  [{ part: 'intro', find: 'อำนาจ', replace: 'x' }, /times/],
+  [{ part: 'clause2En', text: 'x' }, /no such part/],
+  [{ part: 'date', text: 'x' }, /input key date/],
+  [{ part: 'grantor', remove: true }, /cannot be left out/],
+  [{ part: 'signatures', text: 'x' }, /find and replace/]]) {
+  await assert.rejects(edit([e]), err => err.input === true && re.test(err.message), JSON.stringify(e));
+}
+/* the 2024 form takes edits too */
+r = await buildPowerOfAttorney({ ...company, wordingEdits: [{ part: 'clause8', remove: true }, { part: 'clause6', find: 'ร้องข้อ', replace: 'ร้องขอ' }].slice(0, 1) });
+wellFormed(r.xml); assert.equal(count(r.xml, 'numId w:val="3"'), 8);
+
+/* ── 9 · stamp duty, principal by principal ─────────────────────────── */
+const duty = async (g, n, stampDuty, wordingEdits) => {
+  const q = await buildPowerOfAttorney({ ...current, grantor: g, attorneys: current.attorneys.slice(0, n), stampDuty, wordingEdits });
+  return { ...q.derived.stamp, warnings: q.report.warnings };
+};
+const people = k => ({ type: 'individual', persons: Array.from({ length: k }, (_, i) => ({ name: 'นายผู้มอบ ' + (i + 1), idNumber: '1101700203450', address: '1' })) });
+assert.equal((await duty(current.grantor, 2)).auto, 60, 'one company, two attorneys');
+let d = await duty(people(3), 2);
+assert.equal(d.auto, 180, 'three principals × two attorneys × 30');
+assert.deepEqual(d.lines.map(l => l.baht), [60, 60, 60]);
+assert.equal((await duty(people(3), 2, { principals: 1 })).auto, 60, 'one joint right');
+d = await duty({ ...people(1), capacity: 'ในฐานะส่วนตัว และในฐานะผู้แทนโดยชอบธรรมของเด็กชายสมมุติ ทดสอบ' }, 2);
+assert.equal(d.auto, 120, 'the parent and the child are two principals'); assert.ok(d.warnings.some(w => /also for someone else/.test(w)));
+assert.equal((await duty({ ...people(1), capacity: 'ในฐานะส่วนตัว' }, 1)).auto, 30);
+const together = [{ part: 'intro', find: 'ร่วมกัน และ/หรือ แยกกัน', replace: 'ร่วมกัน' }];
+d = await duty(current.grantor, 2, undefined, together); assert.equal(d.auto, 60); assert.ok(d.warnings.some(w => /"joint"/.test(w)));
+d = await duty(current.grantor, 2, { basis: 'joint' }, together); assert.equal(d.auto, 30); assert.equal(d.item, '7(ข)'); assert.deepEqual(d.warnings, []);
+assert.ok((await duty(current.grantor, 2, { basis: 'joint' })).warnings.some(w => /still lets/.test(w)));
+assert.ok((await duty(current.grantor, 2, { amountOverride: '30' })).warnings.some(w => /less than/.test(w)));
+
 if (process.env.PWA_WRITE) {
   await mkdir(process.env.PWA_WRITE, { recursive: true });
   await writeFile(join(process.env.PWA_WRITE, 'pwa-test.docx'), r.buffer);

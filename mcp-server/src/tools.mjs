@@ -4,7 +4,7 @@ import { buildDocx, dutyOf, fileNameOf, normalizeTransfer, unresolved } from './
 import { registerDateTools } from './date-tools.mjs';
 import { buildPlainDocx, fileNameOfPlain, PLAIN_INPUT_SHAPE } from './plain-doc.mjs';
 import { attorneyAppointmentJob } from './poa.mjs';
-import { powerOfAttorneyJob } from './power-of-attorney.mjs';
+import { powerOfAttorneyJob, powerOfAttorneyTextJob } from './power-of-attorney.mjs';
 
 /* หนังสือมอบอำนาจให้ฟ้องคดี — the schema a model fills. The engine's fromInput()
    maps these keys onto the page's state, so the page and the server agree. The
@@ -83,11 +83,35 @@ const PWA_INPUT = {
     .describe('Witness names ("" leaves a line to write in); in the Thai–English form send {"name", "nameEn"}. Default: two blank witnesses'),
   signaturesOnNextPage: z.boolean().optional().describe('Print the "-ส่วนที่เหลือ…ลงนามในหน้าถัดไป-" note and start the signature table on a new page. Default: as each precedent — yes for "thEn" and "legacy", no for "th"'),
   stampDuty: z.object({
-    principals: z.number().int().min(1).optional().describe('How many separate principals the duty is counted for (Revenue Code s.108). Default: 1 for a company, the number of persons for individuals'),
+    principals: z.number().int().min(1).optional().describe('How many separate principals the duty is counted for (Revenue Code s.108). Default: a company 1, however many directors sign; individuals one by one; someone who signs personally and also for another (a child, an estate) makes that other one more. Send 1 only when the lawyer confirms they hold one right jointly'),
+    basis: z.enum(['each', 'joint', 'once']).optional().describe('"each" (default) — the attorneys may act separately, as the form says: item 7(ค), 30 baht per attorney; "joint" — they must all act together, only if the wording was changed to say so: item 7(ข), 30 baht; "once" — a power for one single act: item 7(ก), 10 baht. Each figure is per principal'),
     amountOverride: z.string().optional().describe('The baht figure printed in "-ติดอากรแสตมป์ … บาท-" if it must differ from the computed one')
   }).optional(),
+  wordingEdits: z.array(z.object({
+    part: z.string().describe('Which part: "title", "tableHead", "grantor", "intro" (ซึ่งต่อไปในหนังสือฉบับนี้… to …อื่นใด), "scope" (ทั้งนี้ ให้ผู้รับมอบอำนาจมีอำนาจ…), "clause1" … "clause6" (the form\'s own numbering, before anything is added or removed), "added1" … (extraClauses), "closing", "nextPage", "signatures"; add "En" for the English paragraph ("introEn", "clause2En"); "*" = every part (find/replace only)'),
+    find: z.string().optional().describe('The words to change, quoted exactly from preview_power_of_attorney'),
+    replace: z.string().optional().describe('What they become; "" deletes them'),
+    all: z.boolean().optional().describe('Change every occurrence in the part. Without it, words found more than once are refused'),
+    text: z.string().optional().describe('Instead of find/replace: the whole new paragraph, without its number'),
+    remove: z.boolean().optional().describe('Leave the part out (clauses, scope, closing), its English with it; the powers renumber')
+  })).optional().describe('Changes to the form\'s own wording — ONLY when the user asks for one. Prefer find/replace on the few words that change; use text for a paragraph that is rewritten. Applied in order; if one cannot be carried out, nothing is made and the error says why. Thai–English form: change both languages'),
   fileName: z.string().optional().describe('Override the file name (without .docx)')
 };
+/* Reading the wording needs no facts: everything but the form may be left out. */
+const PWA_PREVIEW = { ...PWA_INPUT, grantor: PWA_INPUT.grantor.optional(), attorneys: PWA_INPUT.attorneys.optional(), matterFacts: PWA_INPUT.matterFacts.optional() };
+const PWA_DUTY = z.object({
+  scheduleItem: z.string().describe('ลักษณะแห่งตราสาร 7(ก), 7(ข) or 7(ค)'),
+  attorneys: z.number(), principals: z.number(), computedBaht: z.number(),
+  printed: z.string().describe('The figure printed in the document'), overridden: z.boolean(),
+  calculation: z.string().describe('How the figure was reached, in Thai — tell the user'),
+  perPrincipal: z.array(z.object({ principal: z.string(), baht: z.number() })).describe('The duty for each principal; empty when stampDuty.principals was sent')
+});
+const PWA_EDITED = z.array(z.object({ part: z.string(), label: z.string(), before: z.string(), after: z.string(), removed: z.boolean() }))
+  .describe('Every part whose wording is no longer the firm\'s — show the user each one');
+
+const dutyLine = d => `Stamp duty: ${d.overridden ? d.amount + ' baht printed (computed ' + d.auto + ')' : d.auto + ' baht'} — schedule item ${d.item}: ${d.formula}.`;
+const editLines = parts => parts.length ? ['Wording changed from the firm\'s form — show the user:',
+  ...parts.map(p => `• ${p.label} [${p.part}]: ${p.removed ? 'left out' : 'now reads "' + p.after + '"'}`)] : [];
 
 /* ใบแต่งทนายความ — the schema a model fills. Keys are English for the caller;
    they map one-to-one onto the page's own state (see toPoaState in poa.mjs). The rules
@@ -377,10 +401,12 @@ export function createMcpServer({ deliver, user = null }) {
     description:
       'Fill the firm\'s own power-of-attorney-to-sue template and return one .docx. Forms: "th" (default, the firm\'s current Thai ' +
       'form), "thEn" (the same in Thai and English — send the …En keys), "legacy" (the 2024 form, only when asked). The fixed wording — the opening, the ' +
-      '"ร่วมกัน และ/หรือ แยกกัน" grant, the powers and the ratification — is the firm\'s, untouched; this tool types ' +
+      '"ร่วมกัน และ/หรือ แยกกัน" grant, the powers and the ratification — is the firm\'s and stays as it is unless the user asks for a change: ' +
+      'then send wordingEdits, part by part (read the words first with preview_power_of_attorney), instead of editing the file yourself. Otherwise this tool types ' +
       'only the grantor, the attorneys, the counterparty, the cause (legacy: also the courts and a defined term), and any added clauses ' +
       'into the template\'s own Word runs. The current forms print the firm\'s office after "ทำที่" unless told otherwise. The signature table is laid out from the firm\'s rows for any number of signers, ' +
-      'and the stamp duty (schedule item 7: 30 baht per attorney acting separately) is computed and printed. ' +
+      'and the stamp duty (schedule item 7: 30 baht per attorney acting separately, for each principal) is computed and printed. ' +
+      'Another kind of power (มอบอำนาจช่วง, ร้องทุกข์, ขอเอกสาร) has no form of its own here: only if the user asks, rewrite the title, intro and powers with wordingEdits and say it is not a firm precedent. ' +
       'Draft the matter from the user\'s facts; leave out what is not in them rather than guessing — blanks and invalid ID ' +
       'numbers are reported. The result is a draft for a lawyer to check — say so when reporting it.',
     inputSchema: PWA_INPUT,
@@ -389,11 +415,8 @@ export function createMcpServer({ deliver, user = null }) {
       fileName: z.string(),
       fileSizeKB: z.number(),
       form: z.enum(['th', 'thEn', 'legacy']).describe('The form filled'),
-      stampDuty: z.object({
-        scheduleItem: z.string().describe('ลักษณะแห่งตราสาร 7(ข) or 7(ค)'),
-        attorneys: z.number(), principals: z.number(), computedBaht: z.number(),
-        printed: z.string().describe('The figure printed in the document'), overridden: z.boolean()
-      }),
+      stampDuty: PWA_DUTY,
+      editedParts: PWA_EDITED,
       blankFields: z.array(z.string()).describe('Parts left empty (Thai labels)'),
       invalidIdNumbers: z.array(z.string()).describe('People whose 13-digit ID fails the Thai check digit'),
       warnings: z.array(z.string()),
@@ -410,8 +433,8 @@ export function createMcpServer({ deliver, user = null }) {
     }
     const text = [
       `${delivery.message} (${fileSizeKB} KB) — form ${{ th: '"th" (current, Thai)', thEn: '"thEn" (current, Thai–English)', legacy: '"legacy" (2024)' }[job.form]}.`,
-      `Stamp duty: ${d.overridden ? d.amount + ' baht printed (computed ' + d.auto + ')' : d.auto + ' baht'} — schedule item ${d.item}, ` +
-        `${d.attorneys} attorney${d.attorneys > 1 ? 's' : ''} × 30 baht` + (d.principals > 1 ? ` × ${d.principals} principals (s.108)` : '') + '.',
+      dutyLine(d),
+      ...editLines(job.editedParts),
       rep.blank.length ? `Left blank: ${rep.blank.join(', ')}.` : '',
       rep.invalidIds.length ? `ID number fails the check digit for: ${rep.invalidIds.join(', ')} — check it.` : '',
       ...rep.warnings,
@@ -421,9 +444,36 @@ export function createMcpServer({ deliver, user = null }) {
       content: [{ type: 'text', text }],
       structuredContent: {
         location: delivery.location, fileName: base + '.docx', fileSizeKB, form: job.form,
-        stampDuty: job.stampDuty,
+        stampDuty: job.stampDuty, editedParts: job.editedParts,
         blankFields: rep.blank, invalidIdNumbers: rep.invalidIds, warnings: rep.warnings, isDraft: true
       }
+    };
+  });
+
+  server.registerTool('preview_power_of_attorney', {
+    title: 'Read a หนังสือมอบอำนาจให้ฟ้องคดี as text, part by part (no file)',
+    description:
+      'The text create_power_of_attorney would print, part by part with each part\'s name, and no file. Takes the same input, all of it optional: ' +
+      '{"form": "th"} alone returns the form\'s standing wording. Use it before sending wordingEdits — quote "find" from here — and again with the edits ' +
+      'to show the user the changed paragraphs before the document is made.',
+    inputSchema: PWA_PREVIEW,
+    outputSchema: {
+      form: z.enum(['th', 'thEn', 'legacy']),
+      parts: z.array(z.object({ part: z.string().describe('The name to use in wordingEdits'), label: z.string(), text: z.string(), edited: z.boolean(), removed: z.boolean() })),
+      editedParts: PWA_EDITED, stampDuty: PWA_DUTY,
+      blankFields: z.array(z.string()), invalidIdNumbers: z.array(z.string()), warnings: z.array(z.string())
+    },
+    annotations: { readOnlyHint: true }
+  }, async args => {
+    const job = await powerOfAttorneyTextJob(args), rep = job.report;
+    return {
+      content: [{ type: 'text', text: [
+        ...job.parts.map(p => `[${p.part}]${p.edited ? ' (changed)' : ''} ${p.removed ? '— left out —' : p.text}`),
+        '', dutyLine({ ...job.stampDuty, item: job.stampDuty.scheduleItem, amount: job.stampDuty.printed, auto: job.stampDuty.computedBaht, formula: job.stampDuty.calculation }),
+        ...rep.warnings
+      ].join('\n') }],
+      structuredContent: { form: job.form, parts: job.parts, editedParts: job.editedParts, stampDuty: job.stampDuty,
+        blankFields: rep.blank, invalidIdNumbers: rep.invalidIds, warnings: rep.warnings }
     };
   });
 
